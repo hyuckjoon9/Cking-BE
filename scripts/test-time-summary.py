@@ -14,28 +14,36 @@ top = int(sys.argv[2]) if len(sys.argv) > 2 else 25
 
 STATS = re.compile(r"cache statistics: \[.*?size = (\d+), maxSize = (\d+).*?hitCount = (\d+), missCount = (\d+), failureCount = (\d+)")
 STARTED = re.compile(r"\] (\S+)\s+: Started (\S+) in ([\d.]+) seconds")
-CONTAINER = re.compile(r"Container (\S+) started in PT([\d.]+)S")
+# Duration.toString()은 60초 이상이면 PT1M5.2S, 1시간 이상이면 PT1H2M3S처럼 시·분을 붙인다.
+CONTAINER = re.compile(r"Container (\S+) started in PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?")
 
 suites = []
 stats = None
 started = []
 containers = []
 for path in glob.glob(f"{directory}/*.xml"):
-    root = ET.parse(path).getroot()
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError:
+        # 실행이 중간에 끊기면 마지막 XML이 불완전할 수 있다.
+        print(f"읽지 못한 결과 파일: {path}", file=sys.stderr)
+        continue
     suites.append((float(root.get("time", 0)), int(root.get("tests", 0)), root.get("name")))
     out = "".join((e.text or "") for e in root.iter("system-out"))
     for line in out.splitlines():
         m = STATS.search(line)
         if m:
             current = tuple(int(g) for g in m.groups())
-            if stats is None or current[3] >= stats[3]:
+            # 파일 순회 순서는 실행 순서가 아니다. 조회 횟수(적중+미스+실패)는 JVM 안에서 늘기만 하므로 가장 큰 스냅샷이 최종이다.
+            if stats is None or sum(current[2:]) >= sum(stats[2:]):
                 stats = current
         m = STARTED.search(line)
         if m:
             started.append((float(m.group(3)), m.group(2)))
         m = CONTAINER.search(line)
-        if m:
-            containers.append((float(m.group(2)), m.group(1), root.get("name")))
+        if m and any(m.group(2, 3, 4)):
+            hours, minutes, seconds = (float(g) if g else 0.0 for g in m.group(2, 3, 4))
+            containers.append((hours * 3600 + minutes * 60 + seconds, m.group(1), root.get("name")))
 
 if not suites:
     print(f"테스트 결과 XML이 없다: {directory}")
@@ -50,7 +58,8 @@ print("| 시간(초) | 누적 % | 테스트 | 클래스 |\n|---:|---:|---:|---|"
 cumulative = 0.0
 for seconds, tests, name in suites[:top]:
     cumulative += seconds
-    print(f"| {seconds:.1f} | {cumulative / total * 100:.0f} | {tests} | {name} |")
+    share = cumulative / total * 100 if total > 0 else 0
+    print(f"| {seconds:.1f} | {share:.0f} | {tests} | {name} |")
 
 print("\n### Spring 컨텍스트 캐시\n")
 if stats is None:
