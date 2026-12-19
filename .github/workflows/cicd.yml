@@ -114,13 +114,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 셸 스크립트 검사
         run: shellcheck deploy/deploy.sh scripts/check-migration-versions.sh scripts/check-migration-compat.sh scripts/prod-refresh.sh scripts/prod-recover.sh scripts/check-deploy-order.sh
-      # 기존 actionlint 예외는 유지한다(#694).
       - name: 워크플로 검사
         run: >
           docker run --rm -v "$PWD:/repo:ro" -w /repo
           rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
           -no-color
-          -ignore 'unexpected key "queue" for "concurrency" section'
       # 값은 배포 때 Parameter Store에서 들어오므로 변수 치환 없이 구조만 검사한다.
       - name: compose 검사
         run: |
