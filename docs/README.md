@@ -12,6 +12,7 @@
 - [YouTube 구독 인증 운영 검증](operations/youtube-subscription-verification.md): 결정론적 E2E와 실제 Gemini·S3 smoke 및 기능 활성화 기준을 확인한다.
 - [부하 테스트 실행](operations/loadtest.md): 부하 테스트 환경에서 시딩·시나리오(예열·응모 한계·응모 지속·마감 직전 몰림·추첨)·정합성 검증 순서와 시작 잔액 계산을 확인한다.
 - [롤링 배포와 마이그레이션 호환](operations/rolling-deploy.md): 옛 버전과 새 버전이 함께 도는 동안 지켜야 할 마이그레이션 규칙, CI 호환 검사, Flyway 잠금과 종료 설정을 확인한다.
+- [CI 테스트 시간 개선](operations/ci-test-time.md): `test` job 12분 병목의 측정 결과, 측정 도구 사용법, 개선 후보와 진행 상태를 확인한다.
 
 ## 정본
 

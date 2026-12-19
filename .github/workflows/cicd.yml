@@ -41,7 +41,25 @@ jobs:
             "SELECT IF(TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) = 0, 'OK', 'NOT_UTC');" \
             | grep -qx OK || { echo "DB 시간대가 UTC가 아니다"; exit 1; }
 
-      - run: ./gradlew test
+      # 테스트 시간 병목을 찾기 위해 Spring 컨텍스트 캐시 통계(적중·미스)를 로그에 남긴다. 로그는 결과 XML에 들어간다.
+      - id: test
+        run: ./gradlew test
+        env:
+          LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE: DEBUG
+
+      # 테스트가 실제로 끝난 경우에만 실행한다(취소·테스트 전 단계 실패에서는 결과가 없거나 불완전하다).
+      # 성공해도 느린 클래스와 컨텍스트 생성 횟수를 Actions 요약에서 볼 수 있게 한다.
+      - name: 테스트 시간 요약
+        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+        run: python3 scripts/test-time-summary.py build/test-results/test 25 >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 테스트 결과 XML 업로드
+        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: build/test-results/test
+          retention-days: 7
 
       # CI 로그에는 테스트 표준 출력이 없어 실패 원인을 보기 어렵다. 실패 시 리포트를 결과물로 남긴다.
       - name: 테스트 리포트 업로드
