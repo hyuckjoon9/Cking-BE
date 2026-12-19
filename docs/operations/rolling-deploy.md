@@ -22,6 +22,8 @@
 
 ## CI 검사
 
+이 저장소의 GitHub Actions는 CI 검사만 실행하며 이미지 게시와 서버 배포·롤백은 수행하지 않는다. 아래 배포 호환 규칙은 여러 버전이 같은 DB를 사용하는 환경에 적용한다.
+
 PR이 마이그레이션을 바꾸면 `migration-compat` 작업이 `scripts/check-migration-compat.sh`를 실행한다.
 
 1. PR의 마이그레이션까지 적용한 DB를 만든다.

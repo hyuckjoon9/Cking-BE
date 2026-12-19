@@ -56,4 +56,5 @@ Thumbs.db
 
 # 개인 작업 컨텍스트 파일 (로컬 전용, 브랜치 전환/커밋에 영향받지 않음)
 CLAUDE.md
+!/CLAUDE.md
 CODEX.md

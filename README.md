@@ -71,7 +71,7 @@ Java 버전은 **21**이어야 합니다.
 ## Windows
 
 ```powershell
-git clone https://github.com/URECA-Cking/Cking-BE.git
+git clone https://github.com/hyuckjoon9/Cking-BE.git
 cd Cking-BE
 
 git switch develop
@@ -84,7 +84,7 @@ docker compose up -d
 ## macOS
 
 ```bash
-git clone https://github.com/URECA-Cking/Cking-BE.git
+git clone https://github.com/hyuckjoon9/Cking-BE.git
 cd Cking-BE
 
 git switch develop
@@ -140,7 +140,7 @@ git switch -c feat/이슈번호-작업내용
 git switch -c feat/12-event-create
 ```
 
-브랜치 이름 규칙은 [CONTRIBUTING.md](https://github.com/URECA-Cking/.github/blob/main/CONTRIBUTING.md)를 참고합니다.
+작업 목적에 맞는 브랜치 이름을 사용합니다.
 
 ---
 
@@ -300,7 +300,7 @@ Pull Request → develop
 ↓
 Review
 ↓
-Squash and Merge
+Merge
 ```
 
 작업 완료 후:
@@ -313,9 +313,7 @@ git push -u origin 현재브랜치명
 
 PR의 Base Branch는 `develop`으로 지정합니다.
 
-`main`, `develop` 브랜치에는 직접 Push하지 않습니다.
-
-자세한 브랜치·커밋·PR 규칙은 [CONTRIBUTING.md](https://github.com/URECA-Cking/.github/blob/main/CONTRIBUTING.md)를 참고합니다.
+저장소 작업 지침은 [AGENTS.md](AGENTS.md)를 참고합니다.
 
 ---
 
