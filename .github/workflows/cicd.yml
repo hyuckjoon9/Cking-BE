@@ -110,10 +110,12 @@ jobs:
       - name: 테스트 시간 요약
         if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
         run: |
-          echo "### 조건: cache=${{ matrix.cache }}, heap=${{ matrix.heap }}" >> "$GITHUB_STEP_SUMMARY"
-          # 실행 중 동시에 열린 최대 연결 수. 기본 상한 151에 근접했는지 본다.
-          echo "- MySQL 최대 동시 연결: $(docker compose -f docker-compose.yml exec -T mysql mysql -uroot -proot -N -B -e "SHOW GLOBAL STATUS LIKE 'Max_used_connections'" | awk '{print $2}')" >> "$GITHUB_STEP_SUMMARY"
-          python3 scripts/test-time-summary.py build/test-results/test 10 >> "$GITHUB_STEP_SUMMARY"
+          # 실행 중 동시에 열린 최대 연결 수는 기본 상한 151에 근접했는지 보려고 남긴다.
+          {
+            echo "### 조건: cache=${{ matrix.cache }}, heap=${{ matrix.heap }}"
+            echo "- MySQL 최대 동시 연결: $(docker compose -f docker-compose.yml exec -T mysql mysql -uroot -proot -N -B -e "SHOW GLOBAL STATUS LIKE 'Max_used_connections'" | awk '{print $2}')"
+            python3 scripts/test-time-summary.py build/test-results/test 10
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: 테스트 결과 XML 업로드
         if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
