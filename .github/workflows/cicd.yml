@@ -82,9 +82,7 @@ jobs:
       matrix:
         include:
           - { cache: 16, heap: 1g }
-          - { cache: 64, heap: 1g }
-          - { cache: 256, heap: 1g }
-          - { cache: 256, heap: 2g }
+          - { cache: 256, heap: 4g }
     concurrency:
       group: test-cache-experiment-${{ matrix.cache }}-${{ matrix.heap }}-${{ github.ref }}
       cancel-in-progress: true
@@ -95,9 +93,17 @@ jobs:
       # 컨텍스트마다 Hikari 연결 3개를 유지한다. 캐시를 키우면 기본 상한(151)을 넘어 연결 오류로 실패할 수 있어,
       # 캐시 크기와 힙만 변수가 되도록 모든 조합의 상한을 올린다.
       - name: MySQL 연결 상한 조정
+        # up --wait가 끝나도 MySQL 소켓이 아직 열리지 않았을 수 있어(ERROR 2002) 접속될 때까지 재시도한다.
         run: |
-          docker compose -f docker-compose.yml exec -T mysql \
-            mysql -uroot -proot -e "SET GLOBAL max_connections = 1000"
+          for _ in $(seq 1 30); do
+            if docker compose -f docker-compose.yml exec -T mysql \
+              mysql -uroot -proot -e "SET GLOBAL max_connections = 1000"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MySQL 연결 상한을 조정하지 못했다" >&2
+          exit 1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           java-version: "21"
@@ -115,7 +121,7 @@ jobs:
             echo "### 조건: cache=${{ matrix.cache }}, heap=${{ matrix.heap }}"
             echo "- MySQL 최대 동시 연결: $(docker compose -f docker-compose.yml exec -T mysql mysql -uroot -proot -N -B -e "SHOW GLOBAL STATUS LIKE 'Max_used_connections'" | awk '{print $2}')"
             python3 scripts/test-time-summary.py build/test-results/test 10
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: 테스트 결과 XML 업로드
         if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
