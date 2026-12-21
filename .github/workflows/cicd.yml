@@ -70,6 +70,48 @@ jobs:
           path: build/reports/tests/test
           retention-days: 7
 
+  # 실험(docs/operations/ci-test-time.md 4절): 컨텍스트 캐시 크기와 테스트 힙을 바꿔 캐시 미스 횟수·시간을 비교한다.
+  # 결과를 얻으면 이 job은 제거한다. 기본 test job과 같은 단계이며 실패해도 다른 조합을 계속 실행한다.
+  test-cache-experiment:
+    name: test-cache-experiment (cache=${{ matrix.cache }}, heap=${{ matrix.heap }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cache: 16, heap: 1g }
+          - { cache: 64, heap: 1g }
+          - { cache: 256, heap: 1g }
+          - { cache: 256, heap: 2g }
+    concurrency:
+      group: test-cache-experiment-${{ matrix.cache }}-${{ matrix.heap }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: MySQL·Redis 기동
+        run: docker compose -f docker-compose.yml up -d --wait mysql redis
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          java-version: "21"
+          distribution: "temurin"
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - id: test
+        run: ./gradlew test -PtestContextCacheSize=${{ matrix.cache }} -PtestMaxHeap=${{ matrix.heap }}
+        env:
+          LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE: DEBUG
+      - name: 테스트 시간 요약
+        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+        run: |
+          echo "### 조건: cache=${{ matrix.cache }}, heap=${{ matrix.heap }}" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/test-time-summary.py build/test-results/test 10 >> "$GITHUB_STEP_SUMMARY"
+      - name: 테스트 결과 XML 업로드
+        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-cache${{ matrix.cache }}-heap${{ matrix.heap }}
+          path: build/test-results/test
+          retention-days: 7
+
   migration-version:
     runs-on: ubuntu-latest
     # PR에 새 커밋이 올라오면 이전 실행을 취소한다. develop push는 실행마다 그룹이 달라 취소되지 않는다.
