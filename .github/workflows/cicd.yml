@@ -74,6 +74,8 @@ jobs:
   # 결과를 얻으면 이 job은 제거한다. 기본 test job과 같은 단계이며 실패해도 다른 조합을 계속 실행한다.
   test-cache-experiment:
     name: test-cache-experiment (cache=${{ matrix.cache }}, heap=${{ matrix.heap }})
+    # 실험은 PR에서만 돈다. 제거를 잊고 머지해도 develop·main push마다 전체 테스트가 추가로 돌지 않게 한다.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -90,6 +92,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: MySQL·Redis 기동
         run: docker compose -f docker-compose.yml up -d --wait mysql redis
+      # 컨텍스트마다 Hikari 연결 3개를 유지한다. 캐시를 키우면 기본 상한(151)을 넘어 연결 오류로 실패할 수 있어,
+      # 캐시 크기와 힙만 변수가 되도록 모든 조합의 상한을 올린다.
+      - name: MySQL 연결 상한 조정
+        run: |
+          docker compose -f docker-compose.yml exec -T mysql \
+            mysql -uroot -proot -e "SET GLOBAL max_connections = 1000"
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           java-version: "21"
@@ -103,6 +111,8 @@ jobs:
         if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
         run: |
           echo "### 조건: cache=${{ matrix.cache }}, heap=${{ matrix.heap }}" >> "$GITHUB_STEP_SUMMARY"
+          # 실행 중 동시에 열린 최대 연결 수. 기본 상한 151에 근접했는지 본다.
+          echo "- MySQL 최대 동시 연결: $(docker compose -f docker-compose.yml exec -T mysql mysql -uroot -proot -N -B -e "SHOW GLOBAL STATUS LIKE 'Max_used_connections'" | awk '{print $2}')" >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/test-time-summary.py build/test-results/test 10 >> "$GITHUB_STEP_SUMMARY"
       - name: 테스트 결과 XML 업로드
         if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
