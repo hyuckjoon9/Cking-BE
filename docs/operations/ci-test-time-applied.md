@@ -123,3 +123,41 @@
 - PR #9의 `test-results` 아티팩트는 클래스 596개·테스트 4141건이고 Probe 클래스가 없다(분리 전 전체 실행은 598 / 4177). `probe-test-results` 아티팩트는 클래스 2개·테스트 36건·클래스 시간 합 93초(`RewardNotificationDatabaseProbeTest` 76.3초, `RewardNotificationMetadataProbeTest` 16.4초)다.
 - `Probe 테스트 시간 요약`과 `Probe 테스트 결과 XML 업로드` 단계가 동작했고, `test-results` 아티팩트의 구조는 그대로다.
 - 이 실행은 경로가 바뀐 경우라 Probe가 돌았다. 건너뜀(Probe 단계 `skipped`) 결과는 문서만 바꾸는 PR로 확인해 아래에 이어서 기록한다.
+
+## 3. MySQL 컨테이너 공유
+
+### 대상
+
+전용 `mysql:8.4.10` 컨테이너를 따로 띄우던 8개 클래스다(Probe 2개 제외). 클래스마다 컨테이너를 띄우면 CI에서 클래스당 약 8.5~9.5초(Probe 분리 후 8개 합 70.5초)가 든다.
+
+| 클래스 | 전용 데이터베이스 | 비고 |
+|---|---|---|
+| `EventPrizePersistenceTest` | `prize_test` | Hibernate `create-drop` |
+| `TicketRewardNotificationMigrationTest` | `reward_migration` | 테스트 안에서 `reward_partial`도 생성 |
+| `QuizJudgeStaleLockTest` | `judge_lock` | DB 락 동작 |
+| `QuizCloseMigrationTest` | `close_migration` | |
+| `QuizCreatorRevisionMigrationTest` | 테스트마다 자체 생성 | |
+| `QuizGenerationContentReviewMigrationTest` | 테스트마다 자체 생성 | |
+| `QuizCloseIntegrationTest` | `quiz_close_it` | Spring 연결(`@DynamicPropertySource`), 접속 계정 root |
+| `QuizGenerationContentReviewIntegrationTest` | `quiz_review_it` | Spring 연결, 전용 계정 `cking`(이 DB 권한만) |
+
+### 변경
+
+- `src/test/java/kr/co/cking/support/SharedMySql.java`: JVM에서 MySQL 컨테이너를 한 번만 기동하고(`mysql:8.4.10`, root 비밀번호 `test`, utf8mb4, `--default-time-zone=+00:00`), 클래스가 `SharedMySql.container("<데이터베이스>")`로 자기 전용 빈 데이터베이스를 새로 만들어 받는다. 전용 계정이 필요하면 `container(데이터베이스, 계정, 비밀번호)`를 쓴다. 컨테이너는 JVM 종료 시 Testcontainers가 정리한다.
+- 8개 클래스: `@Container`가 붙은 컨테이너 선언을 `SharedMySql.container(...)` 호출로 바꿨다. 기존 `MYSQL` 변수명을 유지해 나머지 코드는 그대로다.
+- `QuizCloseIntegrationTest`: root 비밀번호 `root`를 `test`로, 데이터베이스 `cking`을 `quiz_close_it`으로 바꾸고 `@AfterAll`의 `MYSQL.stop()`을 제거했다(공유 컨테이너를 멈추면 안 된다).
+- `QuizGenerationContentReviewIntegrationTest`: 데이터베이스를 `quiz_review_it`으로 바꾸고 `MYSQL.start()`를 제거했다.
+- 시간대 옵션이 없던 5개 클래스도 `+00:00`을 쓰게 됐다. 이미지 기본값이 UTC라 동작은 같다.
+- Probe 2개는 컨테이너를 재시작(`actualDedicatedMysqlRestartPreservesBoundaryDoneAndRetryMetadata`)하므로 전용 컨테이너를 유지한다.
+
+### 검증
+
+- 로컬 Docker: 대상 8개 클래스 62건이 모두 통과했다. 전체 4,141건은 새 MySQL에서 실패 0이다.
+- 컨테이너 기동 로그(`Container … started in`)는 공유 전 12개·합계 42초에서 공유 후 5개·합계 8초로 줄었다(MySQL 8개가 1개). 로컬 Docker는 기동이 컨테이너당 약 4~5초로 CI(8.5~9.5초)보다 빨라서 절대값은 CI와 다르다.
+- 같은 DB로 전체 테스트를 두 번 실행하면 `mission` 테스트 5건이 잔여 데이터로 실패한다. 이 변경과 무관하며 [분석](ci-test-time-analysis.md) 4절에 기록했다.
+
+### 트레이드오프
+
+- 8개 클래스가 한 MySQL 서버를 나눠 쓴다. 서버 전역 설정을 바꾸거나 서버를 재시작하는 테스트는 공유 컨테이너를 쓰면 안 된다(Probe는 그래서 제외).
+- 클래스끼리는 데이터베이스로 격리되지만 서버 자원(연결 수 등)은 공유한다. 직렬 실행이라 현재는 문제가 없다.
+- CI 절감 추정은 컨테이너 7개 × 약 9초 ≈ 60초다. CI 결과(`Container … started in` 합계)는 머지 후 실행으로 확인한다.

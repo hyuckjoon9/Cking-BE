@@ -1,12 +1,11 @@
 package kr.co.cking.quiz;
 
+import kr.co.cking.support.SharedMySql;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.Connection;
@@ -14,7 +13,6 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -31,14 +29,7 @@ class QuizCreatorRevisionMigrationTest {
 
     private static final String ROOT_PASSWORD = "test";
 
-    @Container
-    private static final GenericContainer<?> MYSQL = new GenericContainer<>("mysql:8.4.10")
-            .withEnv("MYSQL_ROOT_PASSWORD", ROOT_PASSWORD)
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci",
-                    "--default-time-zone=+00:00")
-            .withExposedPorts(3306)
-            .waitingFor(Wait.forLogMessage(".*ready for connections.*port: 3306.*", 1)
-                    .withStartupTimeout(Duration.ofMinutes(3)));
+    private static final GenericContainer<?> MYSQL = SharedMySql.container();
 
     @Test
     void 기존_데이터는_v1과_LEGACY_승인으로_이관하고_게시_사실이_확인되는_revision만_고정한다() throws SQLException {

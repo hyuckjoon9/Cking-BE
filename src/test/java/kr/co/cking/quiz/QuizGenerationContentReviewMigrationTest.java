@@ -1,13 +1,12 @@
 package kr.co.cking.quiz;
 
+import kr.co.cking.support.SharedMySql;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.Connection;
@@ -15,7 +14,6 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,14 +35,7 @@ class QuizGenerationContentReviewMigrationTest {
     private static final MigrationVersion REVIEW_MIGRATION = MigrationVersion.fromVersion("77");
     private static final String SHA = "'" + "a".repeat(64) + "'";
 
-    @Container
-    private static final GenericContainer<?> MYSQL = new GenericContainer<>("mysql:8.4.10")
-            .withEnv("MYSQL_ROOT_PASSWORD", ROOT_PASSWORD)
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci",
-                    "--default-time-zone=+00:00")
-            .withExposedPorts(3306)
-            .waitingFor(Wait.forLogMessage(".*ready for connections.*port: 3306.*", 1)
-                    .withStartupTimeout(Duration.ofMinutes(3)));
+    private static final GenericContainer<?> MYSQL = SharedMySql.container();
 
     @Test
     void 기존_작업과_Quiz_데이터는_바뀌지_않고_검토_컬럼은_비어_있다() throws SQLException {

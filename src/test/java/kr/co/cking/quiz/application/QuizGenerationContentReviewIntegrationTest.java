@@ -1,5 +1,6 @@
 package kr.co.cking.quiz.application;
 
+import kr.co.cking.support.SharedMySql;
 import kr.co.cking.common.exception.BusinessException;
 import kr.co.cking.creator.domain.Creator;
 import kr.co.cking.creator.repository.CreatorRepository;
@@ -39,7 +40,6 @@ import org.testcontainers.containers.wait.strategy.Wait;
 
 import javax.sql.DataSource;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,22 +92,12 @@ class QuizGenerationContentReviewIntegrationTest {
     /** 생성 Provider 응답을 붙잡아 생성 중인 단계를 만든다. */
     private static volatile CountDownLatch generationGate = new CountDownLatch(0);
 
-    private static final GenericContainer<?> MYSQL = new GenericContainer<>("mysql:8.4.10")
-            .withEnv("MYSQL_ROOT_PASSWORD", "root")
-            .withEnv("MYSQL_DATABASE", "cking")
-            .withEnv("MYSQL_USER", "cking")
-            .withEnv("MYSQL_PASSWORD", "cking")
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci",
-                    "--default-time-zone=+00:00")
-            .withExposedPorts(3306)
-            .waitingFor(Wait.forLogMessage(".*ready for connections.*port: 3306.*", 1)
-                    .withStartupTimeout(Duration.ofMinutes(3)));
+    private static final GenericContainer<?> MYSQL = SharedMySql.container("quiz_review_it", "cking", "cking");
     private static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7.2.16-alpine")
             .withExposedPorts(6379)
             .waitingFor(Wait.forLogMessage(".*Ready to accept connections.*", 1));
 
     static {
-        MYSQL.start();
         REDIS.start();
     }
 
@@ -121,7 +111,7 @@ class QuizGenerationContentReviewIntegrationTest {
     }
 
     private static String jdbcUrl() {
-        return "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/cking?characterEncoding=UTF-8"
+        return "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/quiz_review_it?characterEncoding=UTF-8"
                 + "&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false";
     }
 
