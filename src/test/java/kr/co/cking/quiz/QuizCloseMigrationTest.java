@@ -1,6 +1,7 @@
 package kr.co.cking.quiz;
 
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -13,6 +14,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.*;
 
 /** V82의 기존 데이터에 V83만 추가 적용해 상태·포인터·잠금 보존과 CHECK를 검증한다. */
+@Tag("migration")
 @Testcontainers
 class QuizCloseMigrationTest {
     @Container static final GenericContainer<?> MYSQL = new GenericContainer<>("mysql:8.4.10")
