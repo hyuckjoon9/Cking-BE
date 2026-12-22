@@ -113,3 +113,13 @@
 - 경로 목록은 Probe가 의존하는 것에서 도출했다. Probe가 새 경로에 의존하게 되면 목록을 갱신해야 한다.
 - `develop`·`main` push는 계속 Probe를 실행하므로 push의 `test` job은 줄지 않는다. 줄어드는 대상은 위 경로를 바꾸지 않는 PR이다(클래스 시간 기준 약 51~90초).
 - 효과는 클래스 시간 합으로 확인한다. `test` job 전체 시간은 러너 편차가 커서(마이그레이션 조건부 실행 1절 참고) 단일 실행 비교로 확정하지 않는다.
+
+### 적용 후 CI 결과
+
+| 실행 | 변경 경로 | 판정 | `gradlew test` 단계 | `Probe 테스트` 단계 | `test` job | 러너 CPU |
+|---|---|---|---:|---:|---:|---|
+| PR #9 (run 50972310471) | `cicd.yml`, `build.gradle`, `*ProbeTest.java` 등 | Probe 실행: true | 9분 41초 | 1분 38초 | 11분 49초 | AMD EPYC 7763 |
+
+- PR #9의 `test-results` 아티팩트는 클래스 596개·테스트 4141건이고 Probe 클래스가 없다(분리 전 전체 실행은 598 / 4177). `probe-test-results` 아티팩트는 클래스 2개·테스트 36건·클래스 시간 합 93초(`RewardNotificationDatabaseProbeTest` 76.3초, `RewardNotificationMetadataProbeTest` 16.4초)다.
+- `Probe 테스트 시간 요약`과 `Probe 테스트 결과 XML 업로드` 단계가 동작했고, `test-results` 아티팩트의 구조는 그대로다.
+- 이 실행은 경로가 바뀐 경우라 Probe가 돌았다. 건너뜀(Probe 단계 `skipped`) 결과는 문서만 바꾸는 PR로 확인해 아래에 이어서 기록한다.
