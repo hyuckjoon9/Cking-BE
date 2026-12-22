@@ -69,6 +69,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
             src/main/resources/db/migration \
             ':(glob)src/test/java/**/*MigrationTest.java' \
+            src/test/java/kr/co/cking/support/SharedMySql.java \
             build.gradle .github/workflows/cicd.yml; then
             skip=true
           fi

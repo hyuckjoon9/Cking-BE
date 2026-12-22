@@ -6,7 +6,7 @@
 
 ### 대상
 
-`@Tag("migration")`을 붙인 3개 클래스다. 모두 전용 `mysql:8.4.10` 컨테이너에 Flyway로 특정 버전까지 마이그레이션을 적용해 검증하며, 앱 코드(`kr.co.cking` import)와 Spring을 쓰지 않아 마이그레이션 SQL에만 의존한다.
+`@Tag("migration")`을 붙인 3개 클래스다. 모두 `mysql:8.4.10` 컨테이너에 Flyway로 특정 버전까지 마이그레이션을 적용해 검증하며, 앱 코드(`kr.co.cking` 운영 코드)와 Spring을 쓰지 않아 마이그레이션 SQL에만 의존한다. 컨테이너는 3절의 테스트 헬퍼 `SharedMySql`에서 받는다.
 
 | 클래스 | 테스트 | 클래스 시간 (run 50484264934) | 클래스 시간 (run 50876906047) |
 |---|---:|---:|---:|
@@ -26,6 +26,7 @@
 |---|---|
 | `src/main/resources/db/migration` | 검증 대상 |
 | `src/test/java/**/*MigrationTest.java` | 테스트 자체의 변경. `migration` 태그는 이 파일명 규칙을 따르는 클래스에만 붙인다 |
+| `src/test/java/kr/co/cking/support/SharedMySql.java` | 3개 클래스가 컨테이너를 받는 공용 헬퍼(MySQL 이미지·옵션·비밀번호·데이터베이스 생성). 헬퍼만 바뀐 PR에서 건너뛰지 않기 위함 |
 | `build.gradle` | Flyway 등 의존성 변경 |
 | `.github/workflows/cicd.yml` | 이 규칙 자체의 변경 |
 
@@ -158,6 +159,7 @@
 
 ### 트레이드오프
 
+- `SharedMySql`은 `migration` 태그 클래스가 의존하는 공용 헬퍼라 1절의 변경 감지 경로에 넣었다. 헬퍼를 다른 경로로 옮기면 그 경로도 갱신해야 한다.
 - 8개 클래스가 한 MySQL 서버를 나눠 쓴다. 서버 전역 설정을 바꾸거나 서버를 재시작하는 테스트는 공유 컨테이너를 쓰면 안 된다(Probe는 그래서 제외).
 - 클래스끼리는 데이터베이스로 격리되지만 서버 자원(연결 수 등)은 공유한다. 직렬 실행이라 현재는 문제가 없다.
 - CI 절감 추정은 컨테이너 7개 × 약 9초 ≈ 60초다. CI 결과(`Container … started in` 합계)는 머지 후 실행으로 확인한다.
