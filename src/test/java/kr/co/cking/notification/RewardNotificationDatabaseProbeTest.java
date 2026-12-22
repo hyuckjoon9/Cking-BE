@@ -7,6 +7,7 @@ import org.flywaydb.core.Flyway;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +32,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Experimental DDL only: not a production migration or a notification implementation.
  * No Spring context, Redis, provider, or local-datasource fallback. */
+@Tag("probe")
 @Testcontainers
 class RewardNotificationDatabaseProbeTest {
     @Container
