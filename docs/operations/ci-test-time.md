@@ -233,13 +233,13 @@ python3 scripts/test-time-summary.py <빈 디렉터리> 25
 
 ### 변경
 
-- `build.gradle`: `-PskipMigrationTests`가 있을 때만 `test` task가 `migration` 태그를 제외한다. 속성이 없으면(로컬, push) 모두 실행한다.
+- `build.gradle`: `-PskipMigrationTests`(값 없음 또는 `true`)일 때만 `test` task가 `migration` 태그를 제외한다. 속성이 없거나 `false`면(로컬, push) 모두 실행한다.
 - `.github/workflows/cicd.yml`: `test` job의 checkout을 `fetch-depth: 2`로 바꾸고, `마이그레이션 테스트 범위 결정` 단계가 PR 병합 커밋의 첫 번째 부모(대상 브랜치)와 비교한다. 아래 경로가 모두 바뀌지 않은 PR에서만 `-PskipMigrationTests`를 붙인다.
 
 | 경로 | 이유 |
 |---|---|
 | `src/main/resources/db/migration` | 검증 대상 |
-| `src/test/java/**/*MigrationTest.java` | 테스트 자체의 변경 |
+| `src/test/java/**/*MigrationTest.java` | 테스트 자체의 변경. `migration` 태그는 이 파일명 규칙을 따르는 클래스에만 붙인다 |
 | `build.gradle` | Flyway 등 의존성 변경 |
 | `.github/workflows/cicd.yml` | 이 규칙 자체의 변경 |
 
