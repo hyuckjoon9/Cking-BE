@@ -75,11 +75,33 @@ jobs:
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
           echo "마이그레이션 테스트 건너뜀: $skip"
 
+      # probe 태그 테스트(MySQL·Flyway 동작 가정 검증, 약 1분 반~2분)는 기본 test에서 빼고, 그 가정에 영향을 줄 수 있는
+      # 파일이 바뀐 PR과 develop·main push에서만 따로 실행한다. 목록 근거는 docs/operations/ci-test-time-applied.md 2절.
+      - id: probe_scope
+        name: Probe 테스트 범위 결정
+        run: |
+          run=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
+            build.gradle .github/workflows/cicd.yml \
+            src/main/resources/db/migration \
+            src/main/java/kr/co/cking/ticket/domain \
+            src/test/java/probe \
+            ':(glob)src/test/java/**/*ProbeTest.java'; then
+            run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "Probe 테스트 실행: $run"
+
       # 테스트 시간 병목을 찾기 위해 Spring 컨텍스트 캐시 통계(적중·미스)를 로그에 남긴다. 로그는 결과 XML에 들어간다.
       - id: test
         run: ./gradlew test ${{ steps.scope.outputs.skip == 'true' && '-PskipMigrationTests' || '' }}
         env:
           LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE: DEBUG
+
+      - id: probe
+        name: Probe 테스트
+        if: ${{ steps.probe_scope.outputs.run == 'true' }}
+        run: ./gradlew probeTest
 
       # 테스트가 실제로 끝난 경우에만 실행한다(취소·테스트 전 단계 실패에서는 결과가 없거나 불완전하다).
       # 성공해도 느린 클래스와 컨텍스트 생성 횟수를 Actions 요약에서 볼 수 있게 한다.
@@ -95,13 +117,32 @@ jobs:
           path: build/test-results/test
           retention-days: 7
 
+      # probeTest를 실행했을 때만 결과를 남긴다. test-results 아티팩트에 합치면 압축 구조가 바뀌므로 따로 올린다.
+      - name: Probe 테스트 시간 요약
+        if: ${{ !cancelled() && (steps.probe.outcome == 'success' || steps.probe.outcome == 'failure') }}
+        run: |
+          {
+            echo "## Probe 테스트"
+            python3 scripts/test-time-summary.py build/test-results/probeTest 25
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Probe 테스트 결과 XML 업로드
+        if: ${{ !cancelled() && (steps.probe.outcome == 'success' || steps.probe.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-test-results
+          path: build/test-results/probeTest
+          retention-days: 7
+
       # CI 로그에는 테스트 표준 출력이 없어 실패 원인을 보기 어렵다. 실패 시 리포트를 결과물로 남긴다.
       - name: 테스트 리포트 업로드
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-report
-          path: build/reports/tests/test
+          path: |
+            build/reports/tests/test
+            build/reports/tests/probeTest
           retention-days: 7
 
   migration-version:

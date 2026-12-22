@@ -3,6 +3,7 @@ package kr.co.cking.notification;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -21,6 +22,7 @@ import java.util.concurrent.locks.LockSupport;
 import static org.assertj.core.api.Assertions.*;
 
 /** Design experiment only. JDBC below is a test driver, not a production worker or migration. */
+@Tag("probe")
 @Testcontainers
 class RewardNotificationMetadataProbeTest {
     @Container
