@@ -79,6 +79,14 @@ dependencies {
 	testAnnotationProcessor 'org.projectlombok:lombok'
 }
 
+// jacoco 플러그인은 모든 Test 태스크에 에이전트를 기본으로 붙인다. 커버리지는 test에서 -Pcoverage일 때만 측정하므로
+// probeTest·drawingMemoryTest·loadTest(힙·지연 시간을 재는 태스크 포함)에는 계측이 붙지 않게 먼저 끈다.
+tasks.withType(Test).configureEach {
+	jacoco {
+		enabled = false
+	}
+}
+
 tasks.named('test') {
 	useJUnitPlatform {
 		// 부하 테스트(NFR-06)는 수백 건 동시 요청 + Consumer Drain 대기가 있어 매 빌드마다
@@ -103,8 +111,16 @@ tasks.named('test') {
 	maxHeapSize = '1g'
 	// 커버리지는 -Pcoverage일 때만 측정한다. 에이전트가 붙으면 테스트가 느려지므로 평소 실행과 CI는 영향이 없다.
 	// 테스트 클래스별 실행 데이터는 build/coverage-per-class/에 남는다(docs/operations/ci-test-time-analysis.md).
+	// 값 없음 또는 true일 때 측정한다(-Pcoverage=false는 측정하지 않는다).
+	def coverageOn = providers.gradleProperty('coverage').map { it.toLowerCase() != 'false' }.getOrElse(false)
 	jacoco {
-		enabled = providers.gradleProperty('coverage').isPresent()
+		enabled = coverageOn
+	}
+	// 이전 실행의 .exec가 남아 리포트에 섞이지 않도록 측정 실행 전에 비운다.
+	doFirst {
+		if (coverageOn) {
+			project.delete(layout.buildDirectory.dir('coverage-per-class'))
+		}
 	}
 	systemProperty 'cking.coverage.dir', layout.buildDirectory.dir('coverage-per-class').get().asFile.absolutePath
 

@@ -34,7 +34,7 @@ public class PerClassCoverageListener implements TestExecutionListener {
     public void testPlanExecutionStarted(TestPlan testPlan) {
         plan = testPlan;
         if (agent != null) {
-            dump(false); // JVM 시작과 플랜 구성 중 실행된 코드를 버린다.
+            dumpAndReset(); // JVM 시작과 플랜 구성 중 실행된 코드를 버린다.
             try { Files.createDirectories(dir); } catch (IOException e) { throw new IllegalStateException(e); }
         }
     }
@@ -44,7 +44,7 @@ public class PerClassCoverageListener implements TestExecutionListener {
         if (agent == null || !id.isContainer() || !(id.getSource().orElse(null) instanceof ClassSource source)) return;
         boolean nested = plan.getParent(id).flatMap(TestIdentifier::getSource).orElse(null) instanceof ClassSource;
         if (nested) return;
-        byte[] data = dump(true);
+        byte[] data = dumpAndReset();
         try {
             Files.write(dir.resolve(source.getClassName() + ".exec"), data);
         } catch (IOException e) {
@@ -52,7 +52,8 @@ public class PerClassCoverageListener implements TestExecutionListener {
         }
     }
 
-    private byte[] dump(boolean keep) {
+    /** 지금까지의 실행 데이터를 돌려주고 에이전트의 기록을 비운다. */
+    private byte[] dumpAndReset() {
         try {
             Class<?> iAgent = Class.forName("org.jacoco.agent.rt.IAgent");
             Method m = iAgent.getMethod("getExecutionData", boolean.class);

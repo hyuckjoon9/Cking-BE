@@ -4,8 +4,8 @@
 
 ## 1. 측정 방법
 
-- `build.gradle`에 `jacoco` 플러그인을 추가했다. 에이전트는 `-Pcoverage`를 줄 때만 붙고, 평소 실행과 CI는 영향이 없다.
-- `src/test/java/kr/co/cking/support/PerClassCoverageListener.java`가 테스트 클래스 하나가 끝날 때마다 JaCoCo 실행 데이터를 덤프하고 리셋해 `build/coverage-per-class/<클래스>.exec`에 남긴다. 클래스별로 어떤 운영 코드를 실행했는지 알 수 있다.
+- `build.gradle`에 `jacoco` 플러그인을 추가했다. 에이전트는 `test` 태스크에 `-Pcoverage`(값 없음 또는 `true`)를 줄 때만 붙는다. 플러그인이 모든 Test 태스크에 에이전트를 기본으로 붙이므로 `probeTest`·`drawingMemoryTest`·`loadTest`는 따로 꺼 두었다. 평소 실행과 CI는 영향이 없다.
+- `src/test/java/kr/co/cking/support/PerClassCoverageListener.java`가 테스트 클래스 하나가 끝날 때마다 JaCoCo 실행 데이터를 덤프하고 리셋해 `build/coverage-per-class/<클래스>.exec`에 남긴다. 측정 실행 전에 이 디렉터리를 비우므로 이전 실행의 파일이 섞이지 않는다. 클래스별로 어떤 운영 코드를 실행했는지 알 수 있다.
 - `./gradlew jacocoTestReport`가 클래스별 파일을 합쳐 전체 커버리지 XML(`build/reports/jacoco/test/jacocoTestReport.xml`)을 만든다.
 - 분석은 `.exec`를 직접 읽어 클래스별 실행 probe(JaCoCo가 코드에 심는 실행 표시 단위) 집합을 만들고, 다른 클래스가 실행하지 않은 probe(고유 probe)와 전체를 덮는 최소 클래스 집합(그리디 집합 커버)을 계산했다.
 - 실행: `SPRING_DATASOURCE_URL`로 3307 포트의 MySQL을 가리키고 `./gradlew test -Pcoverage`. 로컬 3306의 개발 DB는 건드리지 않았다.
