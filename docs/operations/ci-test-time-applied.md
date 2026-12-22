@@ -89,20 +89,21 @@
 ### 변경
 
 - `build.gradle`: `test` task가 `probe` 태그를 항상 제외한다. `probeTest` task가 `probe` 태그만 실행한다(`./gradlew probeTest`, 표준 출력을 켜 EXPLAIN 등 실험 출력을 본다).
-- `.github/workflows/cicd.yml`: `Probe 테스트 범위 결정` 단계가 PR 병합 커밋의 첫 번째 부모와 비교해, 아래 경로 중 하나라도 바뀐 PR에서만 `Probe 테스트` 단계(`./gradlew probeTest`)를 실행한다. `develop`·`main` push는 항상 실행한다. 실패하면 `build/reports/tests/probeTest`도 `test-report` 아티팩트에 담는다.
+- `.github/workflows/cicd.yml`: `Probe 테스트 범위 결정` 단계가 PR 병합 커밋의 첫 번째 부모와 비교해, 아래 경로 중 하나라도 바뀐 PR에서만 `Probe 테스트` 단계(`./gradlew probeTest`)를 실행한다. `develop`·`main` push는 항상 실행한다. 실패하면 `build/reports/tests/probeTest`도 `test-report` 아티팩트에 담는다. 실행했을 때는 `Probe 테스트 시간 요약` 단계가 클래스별 시간·컨테이너 기동 시간·테스트 수를 Actions 요약에 남기고, 결과 XML을 `probe-test-results` 아티팩트(7일)로 따로 올린다. `test-results`에 합치면 압축 구조가 바뀌어 3절의 `gh run download` 사용법이 깨지기 때문이다.
 
 | 경로 | 이유 |
 |---|---|
-| `docker-compose.yml` | MySQL 이미지 버전이 바뀌면 DDL·락 동작이 달라질 수 있음(Redis·S3Mock 변경에도 실행되는 오탐은 허용) |
 | `build.gradle` | Flyway 버전 변경 |
 | `.github/workflows/cicd.yml` | 이 규칙 자체의 변경 |
 | `src/main/resources/db/migration` | Probe가 V1~V88 위에서 동작하므로 마이그레이션 변경의 영향 |
 | `src/main/java/kr/co/cking/ticket/domain` | Probe가 실제 원장 Entity를 사용 |
-| `src/test/java/probe`, `src/test/java/**/*ProbeTest.java` | 테스트 자체의 변경 |
+| `src/test/java/probe`, `src/test/java/**/*ProbeTest.java` | 테스트 자체의 변경. 두 클래스는 `mysql:8.4.10`을 코드에 직접 적어 전용 컨테이너를 띄우므로 MySQL 버전을 올리는 변경은 이 경로로 감지된다 |
+
+`docker-compose.yml`은 목록에 넣지 않았다. Probe가 이 파일의 MySQL 이미지를 쓰지 않아 이 파일만 바뀐 PR에서 실행하면 바뀐 이미지가 아니라 기존 `mysql:8.4.10`으로 통과해 잘못된 신호를 준다.
 
 ### 검증
 
-- 로컬 Docker: `./gradlew test --tests '*RewardNotification*ProbeTest'`는 `No tests found`로 제외되고, `./gradlew probeTest`는 36건이 모두 통과했다(56초).
+- 로컬 Docker: `probeTest` 결과 XML에 `scripts/test-time-summary.py`를 실행해 36건·클래스 2개·컨테이너 기동 3개가 요약되는 것을 확인했다. `./gradlew test --tests '*RewardNotification*ProbeTest'`는 `No tests found`로 제외되고, `./gradlew probeTest`는 36건이 모두 통과했다(56초).
 - 경로 판정: 스크래치 저장소에서 병합 커밋을 만들어 `fetch-depth: 2` 얕은 복제로 확인했다. 문서·무관한 앱 코드·일반 테스트 변경은 건너뜀, 위 6개 경로 변경은 실행, push 이벤트는 실행.
 - actionlint 1.7.12를 로컬 Docker로 실행해 종료 코드 0을 확인했다.
 
