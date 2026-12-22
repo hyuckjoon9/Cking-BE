@@ -3,6 +3,7 @@ package kr.co.cking.quiz;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.MigrationVersion;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -28,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * V77(이슈 #602) 원문 검토 컬럼·CHECK 검증. 공용 테스트 DB와 분리된 MySQL 컨테이너를 쓴다. Docker가 없으면 건너뛴다.
  */
+@Tag("migration")
 @Testcontainers(disabledWithoutDocker = true)
 class QuizGenerationContentReviewMigrationTest {
 

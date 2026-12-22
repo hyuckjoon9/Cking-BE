@@ -2,6 +2,7 @@ package kr.co.cking.quiz;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * V73(이슈 #581)을 기존 데이터가 있는 DB에 적용하는 이관 검증. 공용 테스트 DB와 분리된 MySQL 컨테이너에서 V72까지 적용하고
  * 이전 형태의 데이터를 넣은 뒤 V73을 적용한다. Docker가 없으면 건너뛴다.
  */
+@Tag("migration")
 @Testcontainers(disabledWithoutDocker = true)
 class QuizCreatorRevisionMigrationTest {
 

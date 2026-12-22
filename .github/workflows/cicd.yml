@@ -20,7 +20,10 @@ jobs:
       cancel-in-progress: true
 
     steps:
+      # PR 이벤트는 대상 브랜치에 PR을 합친 커밋을 받는다. 첫 번째 부모(대상 브랜치)와 비교하려고 깊이 2로 받는다.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
 
       # 로컬과 같은 compose로 띄워 이미지·설정을 한 곳에서 관리한다. Dependabot이 이 파일만 갱신한다.
       - name: MySQL·Redis 기동
@@ -41,9 +44,24 @@ jobs:
             "SELECT IF(TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) = 0, 'OK', 'NOT_UTC');" \
             | grep -qx OK || { echo "DB 시간대가 UTC가 아니다"; exit 1; }
 
+      # migration 태그 테스트(마이그레이션 SQL에만 의존, 약 1분)는 PR에서 마이그레이션·해당 테스트·빌드 설정·이 워크플로가
+      # 바뀌지 않았을 때만 건너뛴다. develop·main push는 항상 전체를 실행해 안전망으로 둔다.
+      - id: scope
+        name: 마이그레이션 테스트 범위 결정
+        run: |
+          skip=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
+            src/main/resources/db/migration \
+            ':(glob)src/test/java/**/*MigrationTest.java' \
+            build.gradle .github/workflows/cicd.yml; then
+            skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          echo "마이그레이션 테스트 건너뜀: $skip"
+
       # 테스트 시간 병목을 찾기 위해 Spring 컨텍스트 캐시 통계(적중·미스)를 로그에 남긴다. 로그는 결과 XML에 들어간다.
       - id: test
-        run: ./gradlew test
+        run: ./gradlew test ${{ steps.scope.outputs.skip == 'true' && '-PskipMigrationTests' || '' }}
         env:
           LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE: DEBUG
 
