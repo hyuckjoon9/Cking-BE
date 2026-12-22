@@ -1,5 +1,6 @@
 plugins {
 	id 'java'
+	id 'jacoco'
 	id 'org.springframework.boot' version '4.1.1'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -73,7 +74,8 @@ dependencies {
 	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 	testImplementation 'com.adobe.testing:s3mock-testcontainers:5.2.3'
 	testCompileOnly 'org.projectlombok:lombok'
-	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	// 클래스별 커버리지 덤프 리스너(PerClassCoverageListener)가 Launcher API를 쓴다.
+	testImplementation 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'
 }
 
@@ -99,11 +101,27 @@ tasks.named('test') {
 	// 캐시를 16개로 줄여도 테스트가 1700개를 넘으면서 Gradle 기본 heap 512MB로는
 	// 컨텍스트 로딩 중 OutOfMemoryError(Java heap space)가 반복돼 늘린다.
 	maxHeapSize = '1g'
+	// 커버리지는 -Pcoverage일 때만 측정한다. 에이전트가 붙으면 테스트가 느려지므로 평소 실행과 CI는 영향이 없다.
+	// 테스트 클래스별 실행 데이터는 build/coverage-per-class/에 남는다(docs/operations/ci-test-time-analysis.md).
+	jacoco {
+		enabled = providers.gradleProperty('coverage').isPresent()
+	}
+	systemProperty 'cking.coverage.dir', layout.buildDirectory.dir('coverage-per-class').get().asFile.absolutePath
 
 	testLogging {
 		events "passed", "skipped", "failed"
 		exceptionFormat "full"
 		showStandardStreams = false
+	}
+}
+
+tasks.named('jacocoTestReport') {
+	// -Pcoverage로 test를 실행한 뒤 ./gradlew jacocoTestReport로 전체 커버리지(XML)를 만든다.
+	// 리스너가 클래스마다 실행 데이터를 덤프·리셋하므로 클래스별 파일을 합쳐서 읽는다.
+	executionData.setFrom(fileTree(layout.buildDirectory.dir('coverage-per-class')) { include '*.exec' })
+	reports {
+		xml.required = true
+		html.required = false
 	}
 }
 
