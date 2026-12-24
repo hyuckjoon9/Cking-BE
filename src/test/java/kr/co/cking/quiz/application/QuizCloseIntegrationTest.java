@@ -1,5 +1,6 @@
 package kr.co.cking.quiz.application;
 
+import kr.co.cking.support.SharedMySql;
 import kr.co.cking.common.exception.BusinessException;
 import kr.co.cking.common.exception.CommonErrorCode;
 import kr.co.cking.creator.domain.Creator;
@@ -28,7 +29,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import tools.jackson.databind.ObjectMapper;
 import java.time.*;
 import java.util.*;
@@ -46,16 +46,11 @@ import static org.mockito.Mockito.*;
         QuizCloseIntegrationTest.Config.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class QuizCloseIntegrationTest {
-    static final GenericContainer<?> MYSQL = new GenericContainer<>("mysql:8.4.10")
-            .withEnv("MYSQL_ROOT_PASSWORD", "root").withEnv("MYSQL_DATABASE", "cking")
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci")
-            .withExposedPorts(3306).waitingFor(Wait.forLogMessage(".*ready for connections.*port: 3306.*", 1)
-                    .withStartupTimeout(Duration.ofMinutes(3)));
-    static { MYSQL.start(); }
+    private static final GenericContainer<?> MYSQL = SharedMySql.container("quiz_close_it");
     @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
-        r.add("spring.datasource.url", () -> "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/cking");
+        r.add("spring.datasource.url", () -> "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/quiz_close_it");
         r.add("spring.datasource.username", () -> "root");
-        r.add("spring.datasource.password", () -> "root");
+        r.add("spring.datasource.password", () -> SharedMySql.ROOT_PASSWORD);
     }
     @TestConfiguration static class Config {
         @Bean Clock clock() { return Clock.systemUTC(); }
@@ -108,7 +103,6 @@ class QuizCloseIntegrationTest {
         commands.approveByCreator(owner.getMemberId(), quiz.getQuizId(), revision.getRevisionId(), revision.getRevisionSha256(), true);
         commands.publish(owner.getMemberId(), quiz.getQuizId(), revision.getRevisionId());
     }
-    @AfterAll static void stop() { MYSQL.stop(); }
     private QuizAttemptCommand answer(UUID id) {
         return new QuizAttemptCommand(fan.getMemberId(), creator.getCreatorId(), quiz.getQuizId(), id,
                 revision.getRevisionId(), List.of(new QuizAttemptCommand.Answer(0, 0)));

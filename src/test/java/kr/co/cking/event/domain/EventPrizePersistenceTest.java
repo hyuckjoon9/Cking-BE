@@ -1,5 +1,6 @@
 package kr.co.cking.event.domain;
 
+import kr.co.cking.support.SharedMySql;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.AfterAll;
@@ -7,11 +8,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -25,14 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** 공용 DB와 Spring 컨텍스트 없이 별도 MySQL에서 실제 flush·commit과 상품 ID를 검증한다. */
 @Testcontainers(disabledWithoutDocker = true)
 class EventPrizePersistenceTest {
-    @Container
-    private static final GenericContainer<?> MYSQL = new GenericContainer<>("mysql:8.4.10")
-            .withEnv("MYSQL_ROOT_PASSWORD", "test")
-            .withEnv("MYSQL_DATABASE", "prize_test")
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci")
-            .withExposedPorts(3306)
-            .waitingFor(Wait.forLogMessage(".*ready for connections.*port: 3306.*", 1)
-                    .withStartupTimeout(Duration.ofMinutes(3)));
+    private static final GenericContainer<?> MYSQL = SharedMySql.container("prize_test");
 
     private static final Instant START = Instant.parse("2026-10-20T00:00:00Z");
     private static SessionFactory sessions;

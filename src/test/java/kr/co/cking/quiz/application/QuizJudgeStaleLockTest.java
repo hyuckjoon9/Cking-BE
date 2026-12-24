@@ -1,5 +1,6 @@
 package kr.co.cking.quiz.application;
 
+import kr.co.cking.support.SharedMySql;
 import jakarta.persistence.EntityManagerFactory;
 import kr.co.cking.quiz.application.config.QuizJudgeEvaluationProperties;
 import kr.co.cking.quiz.domain.QuizJudgeJob;
@@ -21,8 +22,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
@@ -39,13 +38,7 @@ import static org.mockito.Mockito.mock;
 @Testcontainers
 class QuizJudgeStaleLockTest {
     private static final Instant NOW = Instant.parse("2026-10-23T07:35:11Z");
-    @Container
-    static final GenericContainer<?> MYSQL = new GenericContainer<>("mysql:8.4.10")
-            .withEnv("MYSQL_ROOT_PASSWORD", "test").withEnv("MYSQL_DATABASE", "judge_lock")
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci")
-            .withExposedPorts(3306)
-            .waitingFor(Wait.forLogMessage(".*ready for connections.*port: 3306.*", 1)
-                    .withStartupTimeout(Duration.ofMinutes(3)));
+    private static final GenericContainer<?> MYSQL = SharedMySql.container("judge_lock");
     private static String url;
     private static AnnotationConfigApplicationContext context;
     private static JdbcTemplate jdbc;

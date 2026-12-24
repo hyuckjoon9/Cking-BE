@@ -1,5 +1,6 @@
 package kr.co.cking.notification;
 
+import kr.co.cking.support.SharedMySql;
 import jakarta.persistence.EntityManagerFactory;
 import kr.co.cking.notification.application.TicketRewardNotificationService;
 import kr.co.cking.notification.domain.Notification;
@@ -18,14 +19,11 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
 import java.sql.*;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
@@ -34,11 +32,7 @@ import static org.mockito.Mockito.*;
 /** V90과 실제 Service/JPA/JDBC 트랜잭션만 검증한다. Boot 애플리케이션은 시작하지 않는다. */
 @Testcontainers
 class TicketRewardNotificationMigrationTest {
-    @Container static final GenericContainer<?> MYSQL = new GenericContainer<>("mysql:8.4.10")
-            .withEnv("MYSQL_ROOT_PASSWORD", "test").withEnv("MYSQL_DATABASE", "reward_migration")
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci")
-            .withExposedPorts(3306).waitingFor(Wait.forLogMessage(".*ready for connections.*port: 3306.*",1)
-                    .withStartupTimeout(Duration.ofMinutes(3)));
+    private static final GenericContainer<?> MYSQL = SharedMySql.container("reward_migration");
     static String url;
     static AnnotationConfigApplicationContext context;
     static JdbcTemplate jdbc;

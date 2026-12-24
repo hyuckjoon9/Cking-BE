@@ -6,7 +6,7 @@
 
 ### 대상
 
-`@Tag("migration")`을 붙인 3개 클래스다. 모두 전용 `mysql:8.4.10` 컨테이너에 Flyway로 특정 버전까지 마이그레이션을 적용해 검증하며, 앱 코드(`kr.co.cking` import)와 Spring을 쓰지 않아 마이그레이션 SQL에만 의존한다.
+`@Tag("migration")`을 붙인 3개 클래스다. 모두 `mysql:8.4.10` 컨테이너에 Flyway로 특정 버전까지 마이그레이션을 적용해 검증하며, 앱 코드(`kr.co.cking` 운영 코드)와 Spring을 쓰지 않아 마이그레이션 SQL에만 의존한다. 컨테이너는 3절의 테스트 헬퍼 `SharedMySql`에서 받는다.
 
 | 클래스 | 테스트 | 클래스 시간 (run 50484264934) | 클래스 시간 (run 50876906047) |
 |---|---:|---:|---:|
@@ -26,6 +26,7 @@
 |---|---|
 | `src/main/resources/db/migration` | 검증 대상 |
 | `src/test/java/**/*MigrationTest.java` | 테스트 자체의 변경. `migration` 태그는 이 파일명 규칙을 따르는 클래스에만 붙인다 |
+| `src/test/java/kr/co/cking/support/SharedMySql.java` | 3개 클래스가 컨테이너를 받는 공용 헬퍼(MySQL 이미지·옵션·비밀번호·데이터베이스 생성). 헬퍼만 바뀐 PR에서 건너뛰지 않기 위함 |
 | `build.gradle` | Flyway 등 의존성 변경 |
 | `.github/workflows/cicd.yml` | 이 규칙 자체의 변경 |
 
@@ -47,7 +48,7 @@
 | 실행 | 변경 경로 | 판정 | `test` job |
 |---|---|---|---:|
 | PR #6 (run 50939448122) | `cicd.yml`, `build.gradle`, `*MigrationTest.java` | 건너뜀: false (전체 실행) | 10분 37초 |
-| develop push (run 50942384108) | PR #6 머지 | 건너뜀: false (push는 항상 전체 실행) | 10분 52초 |
+| develop push (run 50942384108) | PR #6 머지 | 건너뜀: false (push는 항상 전체 실행) | 11분 8초 |
 | PR #7 (run 50942482779) | `docs/`만 | 건너뜀: true | 9분 58초 |
 | PR #7 재실행 (run 50945329224) | `docs/`만 | 건너뜀: true | 11분 19초 |
 | PR #7 3회차 (run 50949552401) | `docs/`만 | 건너뜀: true | 7분 38초 |
@@ -67,7 +68,7 @@
 - 건너뜀 3회(PR #7, 재실행, 3회차) 모두 결과 XML에 `Quiz*MigrationTest` 3개 클래스가 없고(595 / 4170), `TicketRewardNotificationMigrationTest`는 14건 모두 실행·통과했다. 전체 실행 2회에는 3개 클래스 7건이 있었다.
 - 전체 실행에서 측정한 3개 클래스의 클래스 시간 합은 PR #6이 51.9초, develop push가 43.3초다(적용 전 측정 43.3~63.8초 범위 안).
 - 같은 설정의 건너뜀 3회끼리 단계가 최대 223초(6분 55초 ~ 10분 38초), 클래스 시간 합이 최대 203초(374초 ~ 577초) 차이 난다. 컨텍스트 기동 로그 합도 150~251초로 달랐다(1회차 212초, 재실행 251초, 3회차 150초). 코드·구성이 같은 실행 사이의 차이이므로 러너 성능 편차이며, 이 편차가 효과(약 43~52초)의 4배 이상이다.
-- 전체 2회 평균 대비 건너뜀 3회 평균의 차이는 단계 74.5초(건너뜀 평균 537초 / 전체 평균 611.5초), 클래스 시간 합 70.5초(485초 / 555.5초), `test` job 66.2초(578.3초 / 644.5초)다. 이 차이는 3회차 한 번이 크게 빨랐던 영향이 크고, 건너뜀 효과(43~52초)보다 크므로 효과만으로 설명되지 않는다. 건너뜀 실행 하나를 전체 2회 평균(단계 611.5초)과 비교해도 결과가 갈린다(1회차 558초는 53.5초 짧고, 재실행 638초는 26.5초 길고, 3회차 415초는 196.5초 짧다). 효과를 확정하지 못한다.
+- 전체 2회 평균 대비 건너뜀 3회 평균의 차이는 단계 74.5초(건너뜀 평균 537초 / 전체 평균 611.5초), 클래스 시간 합 70.5초(485초 / 555.5초), `test` job 74.2초(578.3초 / 652.5초)다. 이 차이는 3회차 한 번이 크게 빨랐던 영향이 크고, 건너뜀 효과(43~52초)보다 크므로 효과만으로 설명되지 않는다. 건너뜀 실행 하나를 전체 2회 평균(단계 611.5초)과 비교해도 결과가 갈린다(1회차 558초는 53.5초 짧고, 재실행 638초는 26.5초 길고, 3회차 415초는 196.5초 짧다). 효과를 확정하지 못한다.
 - 결론: 3개 클래스가 빠지는 것(전체 실행 2회 실측 43.3~51.9초 분량)은 확인했으나, `test` job 시간 단축은 이 표본 수로는 러너 편차 안에서 확정되지 않는다. 1~2분 단위의 효과는 같은 조건의 실행을 여러 번 모은 평균으로만 비교할 수 있다.
 
 ## 2. Probe 테스트 경로 기반 실행
@@ -123,3 +124,46 @@
 - PR #9의 `test-results` 아티팩트는 클래스 596개·테스트 4141건이고 Probe 클래스가 없다(분리 전 전체 실행은 598 / 4177). `probe-test-results` 아티팩트는 클래스 2개·테스트 36건·클래스 시간 합 93초(`RewardNotificationDatabaseProbeTest` 76.3초, `RewardNotificationMetadataProbeTest` 16.4초)다.
 - `Probe 테스트 시간 요약`과 `Probe 테스트 결과 XML 업로드` 단계가 동작했고, `test-results` 아티팩트의 구조는 그대로다.
 - 이 실행은 경로가 바뀐 경우라 Probe가 돌았다. 건너뜀(Probe 단계 `skipped`) 결과는 문서만 바꾸는 PR로 확인해 아래에 이어서 기록한다.
+
+## 3. MySQL 컨테이너 공유
+
+### 대상
+
+전용 `mysql:8.4.10` 컨테이너를 따로 띄우던 8개 클래스다(Probe 2개 제외). 클래스마다 컨테이너를 띄우면 CI에서 컨테이너당 6.4~9.9초가 든다. 기동 시간은 실행·러너에 따라 달라지며, PR #9 실행(run 50972310471, AMD EPYC 7763)에서는 8개 합 56.4초(6.4~8.3초)였다.
+
+| 클래스 | 전용 데이터베이스 | 비고 |
+|---|---|---|
+| `EventPrizePersistenceTest` | `prize_test` | Hibernate `create-drop` |
+| `TicketRewardNotificationMigrationTest` | `reward_migration` | 테스트 안에서 `reward_partial`도 생성 |
+| `QuizJudgeStaleLockTest` | `judge_lock` | DB 락 동작 |
+| `QuizCloseMigrationTest` | `close_migration` | |
+| `QuizCreatorRevisionMigrationTest` | 테스트마다 자체 생성 | |
+| `QuizGenerationContentReviewMigrationTest` | 테스트마다 자체 생성 | |
+| `QuizCloseIntegrationTest` | `quiz_close_it` | Spring 연결(`@DynamicPropertySource`), 접속 계정 root |
+| `QuizGenerationContentReviewIntegrationTest` | `quiz_review_it` | Spring 연결, 전용 계정 `cking`(이 DB 권한만) |
+
+### 변경
+
+- `src/test/java/kr/co/cking/support/SharedMySql.java`: JVM에서 MySQL 컨테이너를 한 번만 기동하고(`mysql:8.4.10`, root 비밀번호 `test`, utf8mb4, `--default-time-zone=+00:00`), 클래스가 `SharedMySql.container("<데이터베이스>")`로 자기 전용 빈 데이터베이스를 새로 만들어 받는다. 전용 계정이 필요하면 `container(데이터베이스, 계정, 비밀번호)`를 쓴다. 컨테이너는 JVM 종료 시 Testcontainers가 정리한다.
+- 8개 클래스: `@Container`가 붙은 컨테이너 선언을 `SharedMySql.container(...)` 호출로 바꿨다. 기존 `MYSQL` 변수명을 유지해 나머지 코드는 그대로다.
+- `QuizCloseIntegrationTest`: root 비밀번호 `root`를 `test`로, 데이터베이스 `cking`을 `quiz_close_it`으로 바꾸고 `@AfterAll`의 `MYSQL.stop()`을 제거했다(공유 컨테이너를 멈추면 안 된다).
+- `QuizGenerationContentReviewIntegrationTest`: 데이터베이스를 `quiz_review_it`으로 바꾸고 `MYSQL.start()`를 제거했다.
+- 시간대 옵션이 없던 5개 클래스도 `+00:00`을 쓰게 됐다. 이미지 기본값이 UTC라 동작은 같다.
+- Probe 2개는 컨테이너를 재시작(`actualDedicatedMysqlRestartPreservesBoundaryDoneAndRetryMetadata`)하므로 전용 컨테이너를 유지한다.
+
+### 검증
+
+- 로컬 Docker: 대상 8개 클래스 62건이 모두 통과했다. 전체 4,141건은 새 MySQL에서 실패 0이다.
+- 컨테이너 기동 로그(`Container … started in`)는 공유 전 12개·합계 42초에서 공유 후 5개·합계 8초로 줄었다(MySQL 8개가 1개). 로컬 Docker는 기동이 컨테이너당 약 4~5초로 CI(6.4~9.9초)보다 빨라서 절대값은 CI와 다르다.
+- CI(PR #11, run 50990398913): 전체 4,141건과 Probe 36건이 통과했다.
+  - **확인된 사실**: MySQL 컨테이너가 8개에서 1개로 줄어 기동 7회가 제거됐고, 컨테이너는 전체 12개에서 5개가 됐다.
+  - **관측값**: PR #9(마이그레이션 포함 전체 실행, AMD EPYC 7763)는 컨테이너 12개 합 62.8초(MySQL 8개 56.4초, 평균 7.05초). PR #11(Intel Xeon Platinum 8573C)은 컨테이너 5개 합 16.3초(MySQL 1개 9.9초).
+  - 두 값의 차이 46.5초는 **러너 CPU가 다른 두 실행의 단순 비교치**다. 기동 시간 자체에도 러너 편차가 있어(CI 관측 6.4~9.9초) 실제 절감 효과와 러너 차이가 섞여 있다. 같은 러너 기준(PR #9의 평균 7.05초)으로 7회 제거분을 계산하면 약 49초다. 이 때문에 `gradlew test` 단계와 클래스 시간 합은 효과 비교에 쓰지 않았다.
+- 같은 DB로 전체 테스트를 두 번 실행하면 `mission` 테스트 5건이 잔여 데이터로 실패한다. 이 변경과 무관하며 [분석](ci-test-time-analysis.md) 4절에 기록했다.
+
+### 트레이드오프
+
+- `SharedMySql`은 `migration` 태그 클래스가 의존하는 공용 헬퍼라 1절의 변경 감지 경로에 넣었다. 헬퍼를 다른 경로로 옮기면 그 경로도 갱신해야 한다.
+- 8개 클래스가 한 MySQL 서버를 나눠 쓴다. 서버 전역 설정을 바꾸거나 서버를 재시작하는 테스트는 공유 컨테이너를 쓰면 안 된다(Probe는 그래서 제외).
+- 클래스끼리는 데이터베이스로 격리되지만 서버 자원(연결 수 등)은 공유한다. 직렬 실행이라 현재는 문제가 없다.
+- 절감은 컨테이너 기동 로그로만 확인한다. 절감 크기는 제거한 기동 횟수(7회)에 그 환경의 컨테이너 기동 시간(6.4~9.9초)을 곱한 값이라 약 45~69초 범위에서 러너에 따라 달라진다. 사전 추정 약 60초와 관측 차이 46.5초의 간격에도 이 러너 편차가 섞여 있어 이전 측정이 컸다는 것만으로 설명할 수 없다. `test` job 전체 시간은 러너 편차가 커서 비교하지 않는다.
