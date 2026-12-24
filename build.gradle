@@ -109,6 +109,32 @@ tasks.named('test') {
 	// 캐시를 16개로 줄여도 테스트가 1700개를 넘으면서 Gradle 기본 heap 512MB로는
 	// 컨텍스트 로딩 중 OutOfMemoryError(Java heap space)가 반복돼 늘린다.
 	maxHeapSize = '1g'
+	// -PtestShard=i/N(i는 1부터)이면 테스트 클래스를 이름 해시로 N등분해 i번째 몫만 실행한다. CI가 PR에서 테스트를 여러 러너로 나눌 때 쓴다.
+	// 최상위 클래스의 단순 이름(중첩·내부 클래스는 바깥 클래스)으로 나누므로 샤드끼리 겹치지 않고 모두 합치면 전체가 된다.
+	// 속성이 없거나 N이 1이면 나누지 않는다. 분배 기준을 바꾸면 docs/operations/ci-test-time-applied.md 4절도 갱신한다.
+	def shardSpec = providers.gradleProperty('testShard').orNull
+	if (shardSpec != null) {
+		def shardMatch = shardSpec =~ /^(\d+)\/(\d+)$/
+		if (!shardMatch.matches()) {
+			throw new GradleException("-PtestShard는 i/N 형식이어야 한다(예: 2/3): ${shardSpec}")
+		}
+		int shard = shardMatch.group(1) as int
+		int shards = shardMatch.group(2) as int
+		if (shards < 1 || shard < 1 || shard > shards) {
+			throw new GradleException("-PtestShard의 i는 1 이상 N 이하여야 한다: ${shardSpec}")
+		}
+		if (shards > 1) {
+			exclude { element ->
+				if (element.directory) return false
+				String path = element.relativePath.pathString
+				if (!path.endsWith('.class')) return false
+				String name = path.substring(path.lastIndexOf('/') + 1, path.length() - '.class'.length())
+				int nested = name.indexOf('$')
+				if (nested >= 0) name = name.substring(0, nested)
+				return Math.floorMod(name.hashCode(), shards) != shard - 1
+			}
+		}
+	}
 	// 커버리지는 -Pcoverage일 때만 측정한다. 에이전트가 붙으면 테스트가 느려지므로 평소 실행과 CI는 영향이 없다.
 	// 테스트 클래스별 실행 데이터는 build/coverage-per-class/에 남는다(docs/operations/ci-test-time-analysis.md).
 	// 값 없음 또는 true일 때 측정한다(-Pcoverage=false는 측정하지 않는다).
