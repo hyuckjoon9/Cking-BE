@@ -59,8 +59,10 @@ jobs:
               "SELECT IF(TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) = 0, 'OK', 'NOT_UTC');"); then
               break
             fi
-            echo "MySQL 접속에 실패해 다시 시도한다($attempt/10)"
-            sleep 3
+            if [ "$attempt" -lt 10 ]; then
+              echo "MySQL 접속에 실패해 다시 시도한다($attempt/10)"
+              sleep 3
+            fi
           done
           [ "$result" = OK ] || { echo "DB 시간대가 UTC가 아니거나 접속하지 못했다: ${result:-응답 없음}"; exit 1; }
 
