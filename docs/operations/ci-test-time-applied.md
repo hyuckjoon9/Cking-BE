@@ -183,6 +183,7 @@ JVM 안 병렬(`maxParallelForks`)은 DB·Redis를 공유해 데이터 격리 �
   - `test-shard`: 샤드 job. PR은 3개(`matrix.shard` 1~3), push는 1개(1/1, 전체 실행)다. 결과 아티팩트·리포트는 `test-results-<i>`, `test-report-<i>`로 나뉜다.
   - `probe-test`: Probe를 샤드와 병렬인 별도 job으로 분리했다. 범위 결정은 그대로이며, 실행하지 않는 PR은 Java·Gradle 준비 없이 끝난다. MySQL·Redis compose는 필요 없다(Testcontainers 사용).
   - `test`: 필수 상태 검사 이름을 유지하는 집계 job. 샤드와 Probe가 모두 성공해야 통과한다.
+  - `concurrency`: job마다 두던 것을 워크플로 최상위 한 곳(PR은 `github.ref` 기준 취소, push는 `run_id`로 미취소)으로 올렸다. job별로 두면 새 커밋에 샤드만 취소되고 집계 job `test`가 `!cancelled()` 조건으로 실행돼 실패한다. 워크플로 전체가 취소되면 `cancelled()`가 true라 `test`도 건너뛴다.
 - `src/test/resources/spring.properties`: `spring.test.context.cache.pause=never`(아래 원인).
 
 ### 분배 기준 선택

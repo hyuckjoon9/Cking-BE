@@ -104,11 +104,11 @@ run 50479845218에서 `./gradlew test` 안은 Gradle 시작부터 첫 테스트 
 ### 변경 파일
 
 - `scripts/test-time-summary.py`: `build/test-results/test/*.xml`을 읽어 Markdown 요약을 출력한다.
-- `.github/workflows/cicd.yml` `test` job:
+- `.github/workflows/cicd.yml` `test-shard` job(샤딩 전에는 `test` job. 적용 기록 4절):
   - `./gradlew test`에 `LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE=DEBUG`를 준다. Spring이 컨텍스트 캐시 적중·미스 통계를 로그로 남기고, 로그는 결과 XML의 `system-out`에 들어간다. 저장소의 테스트 설정 파일은 바꾸지 않았다.
   - `러너 정보` 단계가 테스트 전에 CPU 모델·코어 수·메모리·러너 이미지 버전을 `$GITHUB_STEP_SUMMARY`와 로그에 남긴다. 같은 테스트의 시간이 실행마다 크게 달라 느린 실행이 느린 러너 때문인지 구분하기 위해서다.
   - `테스트 시간 요약` 단계가 요약을 `$GITHUB_STEP_SUMMARY`에 쓴다.
-  - `테스트 결과 XML 업로드` 단계가 결과 XML을 `test-results` 아티팩트로 7일간 보관한다.
+  - `테스트 결과 XML 업로드` 단계가 결과 XML을 `test-results-<샤드 번호>` 아티팩트로 7일간 보관한다(PR은 `test-results-1`~`3`, push는 `test-results-1`).
   - 두 단계는 테스트가 실제로 끝난 경우에만 실행한다(`!cancelled()`이고 test 단계가 success 또는 failure). 실행이 취소되면 불완전한 결과를 읽지 않기 위해서다.
 
 ### 요약에 나오는 항목
@@ -127,10 +127,10 @@ LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE=DEBUG ./gradlew test
 python3 scripts/test-time-summary.py build/test-results/test 25
 ```
 
-CI 아티팩트를 받아서 같은 요약을 다시 만들 수 있다.
+CI 아티팩트를 받아서 같은 요약을 다시 만들 수 있다. 요약은 샤드(JVM)별이므로 샤드마다 따로 받는다(`-n test-results-2` 등).
 
 ```bash
-gh run download <run id> -n test-results -D <빈 디렉터리>
+gh run download <run id> -n test-results-1 -D <빈 디렉터리>
 python3 scripts/test-time-summary.py <빈 디렉터리> 25
 ```
 

@@ -11,6 +11,12 @@ on:
 permissions:
   contents: read
 
+# PR에 새 커밋이 올라오면 이전 실행 전체를 취소한다. job마다 따로 두면 샤드만 취소되고 집계 job `test`는 실행돼 실패한다.
+# develop·main push는 실행마다 그룹이 달라 취소되지 않는다.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # PR은 테스트를 TEST_SHARDS개 러너로 나눠 병렬로 돌린다. 샤드마다 MySQL·Redis를 따로 띄우므로 데이터가 섞이지 않는다.
   # push는 나누지 않고 한 샤드(1/1)가 전체를 실행한다. 샤드 수를 바꾸면 아래 matrix도 함께 바꾼다.
@@ -24,11 +30,6 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1, 2, 3]' || '[1]') }}
-    # PR에 새 커밋이 올라오면 이전 실행을 취소한다. 샤드마다 그룹이 달라 서로를 취소하지 않는다.
-    # develop push는 실행마다 그룹이 달라 취소되지 않는다.
-    concurrency:
-      group: test-shard-${{ matrix.shard }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-      cancel-in-progress: true
 
     steps:
       # PR 이벤트는 대상 브랜치에 PR을 합친 커밋을 받는다. 첫 번째 부모(대상 브랜치)와 비교하려고 깊이 2로 받는다.
@@ -122,9 +123,6 @@ jobs:
   # Testcontainers로 자기 MySQL을 띄우므로 compose의 MySQL·Redis는 필요 없다.
   probe-test:
     runs-on: ubuntu-latest
-    concurrency:
-      group: probe-test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -184,14 +182,11 @@ jobs:
           retention-days: 7
 
   # 필수 상태 검사 이름 `test`를 유지하는 집계 job이다. 모든 샤드와 Probe가 성공해야 통과한다.
-  # 취소된 실행(PR에 새 커밋)에서는 건너뛴다.
+  # 워크플로 단위 concurrency로 실행 전체가 취소되면 cancelled()가 true라 건너뛴다.
   test:
     needs: [test-shard, probe-test]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    concurrency:
-      group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-      cancel-in-progress: true
     steps:
       - name: 샤드와 Probe 결과 확인
         env:
@@ -207,10 +202,6 @@ jobs:
 
   migration-version:
     runs-on: ubuntu-latest
-    # PR에 새 커밋이 올라오면 이전 실행을 취소한다. develop push는 실행마다 그룹이 달라 취소되지 않는다.
-    concurrency:
-      group: migration-version-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -227,9 +218,6 @@ jobs:
   migration-compat:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    concurrency:
-      group: migration-compat-${{ github.ref }}
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -260,9 +248,6 @@ jobs:
   # 셸 스크립트, 워크플로와 compose 설정을 검사한다.
   lint:
     runs-on: ubuntu-latest
-    concurrency:
-      group: lint-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 셸 스크립트 검사
