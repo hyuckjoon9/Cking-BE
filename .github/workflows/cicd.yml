@@ -11,13 +11,25 @@ on:
 permissions:
   contents: read
 
+# PR에 새 커밋이 올라오면 이전 실행 전체를 취소한다. job마다 따로 두면 샤드만 취소되고 집계 job `test`는 실행돼 실패한다.
+# develop·main push는 실행마다 그룹이 달라 취소되지 않는다.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  # PR은 테스트를 TEST_SHARDS개 러너로 나눠 병렬로 돌린다. 샤드마다 MySQL·Redis를 따로 띄우므로 데이터가 섞이지 않는다.
+  # push는 나누지 않고 한 샤드(1/1)가 전체를 실행한다. 샤드 수를 바꾸면 아래 matrix도 함께 바꾼다.
+  # 분배 기준과 효과는 docs/operations/ci-test-time-applied.md 4절.
+  test-shard:
+    name: test shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    # PR에 새 커밋이 올라오면 이전 실행을 취소한다. develop push는 실행마다 그룹이 달라 취소되지 않는다.
-    concurrency:
-      group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-      cancel-in-progress: true
+    env:
+      TEST_SHARDS: ${{ github.event_name == 'pull_request' && '3' || '1' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1, 2, 3]' || '[1]') }}
 
     steps:
       # PR 이벤트는 대상 브랜치에 PR을 합친 커밋을 받는다. 첫 번째 부모(대상 브랜치)와 비교하려고 깊이 2로 받는다.
@@ -37,12 +49,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
       # 명세 2.3에 따라 업무 시각은 UTC로 저장한다. compose의 시간대 옵션이 빠지면 여기서 실패한다.
+      # 접속은 몇 번 다시 시도한다. healthy 직후 MySQL이 잠깐 접속을 받지 못한 적이 있다(적용 기록 4절).
       - name: DB 시간대 검증
         run: |
-          docker compose -f docker-compose.yml exec -T mysql \
-            mysql -uroot -proot -N -B -e \
-            "SELECT IF(TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) = 0, 'OK', 'NOT_UTC');" \
-            | grep -qx OK || { echo "DB 시간대가 UTC가 아니다"; exit 1; }
+          result=
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if result=$(docker compose -f docker-compose.yml exec -T mysql \
+              mysql -uroot -proot -N -B -e \
+              "SELECT IF(TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) = 0, 'OK', 'NOT_UTC');"); then
+              break
+            fi
+            if [ "$attempt" -lt 10 ]; then
+              echo "MySQL 접속에 실패해 다시 시도한다($attempt/10)"
+              sleep 3
+            fi
+          done
+          [ "$result" = OK ] || { echo "DB 시간대가 UTC가 아니거나 접속하지 못했다: ${result:-응답 없음}"; exit 1; }
 
       # 같은 테스트도 러너 성능에 따라 시간이 크게 달라진다(건너뜀 실행끼리 단계 최대 223초 차이). 느린 실행의 원인을
       # 구분할 수 있도록 CPU 모델·코어 수·메모리를 요약에 남긴다.
@@ -51,7 +73,7 @@ jobs:
           cpu=$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -1)
           case "$cpu" in ''|-) cpu="알 수 없음($(uname -m))" ;; esac
           {
-            echo "## 러너 정보"
+            echo "## 러너 정보 (샤드 ${{ matrix.shard }}/${TEST_SHARDS})"
             echo
             echo "- CPU: $cpu"
             echo "- 코어 수: $(nproc)"
@@ -76,8 +98,46 @@ jobs:
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
           echo "마이그레이션 테스트 건너뜀: $skip"
 
-      # probe 태그 테스트(MySQL·Flyway 동작 가정 검증, 약 1분 반~2분)는 기본 test에서 빼고, 그 가정에 영향을 줄 수 있는
-      # 파일이 바뀐 PR과 develop·main push에서만 따로 실행한다. 목록 근거는 docs/operations/ci-test-time-applied.md 2절.
+      # 테스트 시간 병목을 찾기 위해 Spring 컨텍스트 캐시 통계(적중·미스)를 로그에 남긴다. 로그는 결과 XML에 들어간다.
+      # -PtestShard=i/N으로 이 샤드의 몫만 실행한다(build.gradle).
+      - id: test
+        run: ./gradlew test "-PtestShard=${{ matrix.shard }}/${TEST_SHARDS}" ${{ steps.scope.outputs.skip == 'true' && '-PskipMigrationTests' || '' }}
+        env:
+          LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE: DEBUG
+
+      # 테스트가 실제로 끝난 경우에만 실행한다(취소·테스트 전 단계 실패에서는 결과가 없거나 불완전하다).
+      # 성공해도 느린 클래스와 컨텍스트 생성 횟수를 Actions 요약에서 볼 수 있게 한다. 통계는 샤드(JVM)별이다.
+      - name: 테스트 시간 요약
+        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+        run: python3 scripts/test-time-summary.py build/test-results/test 25 >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 테스트 결과 XML 업로드
+        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ matrix.shard }}
+          path: build/test-results/test
+          retention-days: 7
+
+      # CI 로그에는 테스트 표준 출력이 없어 실패 원인을 보기 어렵다. 실패 시 리포트를 결과물로 남긴다.
+      - name: 테스트 리포트 업로드
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report-${{ matrix.shard }}
+          path: build/reports/tests/test
+          retention-days: 7
+
+  # probe 태그 테스트(MySQL·Flyway 동작 가정 검증, 약 1분 반~2분)는 샤드와 병렬로 따로 실행한다. 그 가정에 영향을 줄 수 있는
+  # 파일이 바뀐 PR과 develop·main push에서만 돌고, 아니면 준비 단계 없이 끝난다. 목록 근거는 docs/operations/ci-test-time-applied.md 2절.
+  # Testcontainers로 자기 MySQL을 띄우므로 compose의 MySQL·Redis는 필요 없다.
+  probe-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
       - id: probe_scope
         name: Probe 테스트 범위 결정
         run: |
@@ -93,32 +153,20 @@ jobs:
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "Probe 테스트 실행: $run"
 
-      # 테스트 시간 병목을 찾기 위해 Spring 컨텍스트 캐시 통계(적중·미스)를 로그에 남긴다. 로그는 결과 XML에 들어간다.
-      - id: test
-        run: ./gradlew test ${{ steps.scope.outputs.skip == 'true' && '-PskipMigrationTests' || '' }}
-        env:
-          LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE: DEBUG
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        if: ${{ steps.probe_scope.outputs.run == 'true' }}
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        if: ${{ steps.probe_scope.outputs.run == 'true' }}
 
       - id: probe
         name: Probe 테스트
         if: ${{ steps.probe_scope.outputs.run == 'true' }}
         run: ./gradlew probeTest
 
-      # 테스트가 실제로 끝난 경우에만 실행한다(취소·테스트 전 단계 실패에서는 결과가 없거나 불완전하다).
-      # 성공해도 느린 클래스와 컨텍스트 생성 횟수를 Actions 요약에서 볼 수 있게 한다.
-      - name: 테스트 시간 요약
-        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
-        run: python3 scripts/test-time-summary.py build/test-results/test 25 >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 테스트 결과 XML 업로드
-        if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-results
-          path: build/test-results/test
-          retention-days: 7
-
-      # probeTest를 실행했을 때만 결과를 남긴다. test-results 아티팩트에 합치면 압축 구조가 바뀌므로 따로 올린다.
       - name: Probe 테스트 시간 요약
         if: ${{ !cancelled() && (steps.probe.outcome == 'success' || steps.probe.outcome == 'failure') }}
         run: |
@@ -135,23 +183,35 @@ jobs:
           path: build/test-results/probeTest
           retention-days: 7
 
-      # CI 로그에는 테스트 표준 출력이 없어 실패 원인을 보기 어렵다. 실패 시 리포트를 결과물로 남긴다.
-      - name: 테스트 리포트 업로드
+      - name: Probe 테스트 리포트 업로드
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-report
-          path: |
-            build/reports/tests/test
-            build/reports/tests/probeTest
+          name: probe-test-report
+          path: build/reports/tests/probeTest
           retention-days: 7
+
+  # 필수 상태 검사 이름 `test`를 유지하는 집계 job이다. 모든 샤드와 Probe가 성공해야 통과한다.
+  # 워크플로 단위 concurrency로 실행 전체가 취소되면 cancelled()가 true라 건너뛴다.
+  test:
+    needs: [test-shard, probe-test]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 샤드와 Probe 결과 확인
+        env:
+          SHARDS_RESULT: ${{ needs.test-shard.result }}
+          PROBE_RESULT: ${{ needs.probe-test.result }}
+        run: |
+          echo "테스트 샤드: $SHARDS_RESULT"
+          echo "Probe 테스트: $PROBE_RESULT"
+          if [ "$SHARDS_RESULT" != success ] || [ "$PROBE_RESULT" != success ]; then
+            echo "실패하거나 완료되지 않은 job이 있다"
+            exit 1
+          fi
 
   migration-version:
     runs-on: ubuntu-latest
-    # PR에 새 커밋이 올라오면 이전 실행을 취소한다. develop push는 실행마다 그룹이 달라 취소되지 않는다.
-    concurrency:
-      group: migration-version-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -168,9 +228,6 @@ jobs:
   migration-compat:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    concurrency:
-      group: migration-compat-${{ github.ref }}
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -201,9 +258,6 @@ jobs:
   # 셸 스크립트, 워크플로와 compose 설정을 검사한다.
   lint:
     runs-on: ubuntu-latest
-    concurrency:
-      group: lint-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 셸 스크립트 검사

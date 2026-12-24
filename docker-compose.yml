@@ -18,7 +18,9 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      # -h localhost는 소켓으로 묻는다. 이미지가 첫 기동 때 띄우는 초기화용 임시 서버도 소켓에는 응답해서(쿼리는 안 된다),
+      # 진짜 서버가 올라오기 전에 healthy가 될 수 있다. 임시 서버는 포트를 열지 않으므로 127.0.0.1(포트)로 확인한다.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
       interval: 5s
       retries: 10
 

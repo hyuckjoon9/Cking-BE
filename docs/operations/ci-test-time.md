@@ -10,7 +10,7 @@ CI `test` job이 평균적으로 약 10분 걸리는 문제를 측정으로 분�
 | 2. 측정 도구를 CI에 추가 | 완료, CI 실행으로 확인(run 50484264934) |
 | 3. 측정 결과 분석 | 완료 |
 | 4. 컨텍스트 캐시 크기 실험 | 완료. 확대 기각(5절) |
-| 5. 개선 적용 | 진행 중. [적용 기록](ci-test-time-applied.md): 1절 마이그레이션 테스트 조건부 실행(3개 클래스 제외는 확인했으나 시간 단축은 러너 편차에 묻혀 확정되지 않음), 2절 Probe 테스트 경로 기반 실행, 3절 MySQL 컨테이너 공유(MySQL 컨테이너 8개 → 1개로 기동 7회 제거. 기동 시간 관측은 56.4초 → 9.9초이나 러너가 달라 단순 차이는 참고치) |
+| 5. 개선 적용 | 진행 중. [적용 기록](ci-test-time-applied.md): 1절 마이그레이션 테스트 조건부 실행(3개 클래스 제외는 확인했으나 시간 단축은 러너 편차에 묻혀 확정되지 않음), 2절 Probe 테스트 경로 기반 실행, 3절 MySQL 컨테이너 공유(MySQL 컨테이너 8개 → 1개로 기동 7회 제거. 기동 시간 관측은 56.4초 → 9.9초이나 러너가 달라 단순 차이는 참고치), 4절 PR 테스트 샤딩(3분할, CI 2회 실행에서 실행 전체 5분 4초·4분 10초로 통과. 실행 횟수가 적어 효과 크기는 미확정) |
 | 6. 테스트 구성·기여도 분석 | 완료. [분석](ci-test-time-analysis.md): 줄 커버리지 93.3%, 중복 실행 후보 113개 클래스(삭제 근거는 아님) |
 
 ## 1. 현황
@@ -104,11 +104,11 @@ run 50479845218에서 `./gradlew test` 안은 Gradle 시작부터 첫 테스트 
 ### 변경 파일
 
 - `scripts/test-time-summary.py`: `build/test-results/test/*.xml`을 읽어 Markdown 요약을 출력한다.
-- `.github/workflows/cicd.yml` `test` job:
+- `.github/workflows/cicd.yml` `test-shard` job(샤딩 전에는 `test` job. 적용 기록 4절):
   - `./gradlew test`에 `LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE=DEBUG`를 준다. Spring이 컨텍스트 캐시 적중·미스 통계를 로그로 남기고, 로그는 결과 XML의 `system-out`에 들어간다. 저장소의 테스트 설정 파일은 바꾸지 않았다.
   - `러너 정보` 단계가 테스트 전에 CPU 모델·코어 수·메모리·러너 이미지 버전을 `$GITHUB_STEP_SUMMARY`와 로그에 남긴다. 같은 테스트의 시간이 실행마다 크게 달라 느린 실행이 느린 러너 때문인지 구분하기 위해서다.
   - `테스트 시간 요약` 단계가 요약을 `$GITHUB_STEP_SUMMARY`에 쓴다.
-  - `테스트 결과 XML 업로드` 단계가 결과 XML을 `test-results` 아티팩트로 7일간 보관한다.
+  - `테스트 결과 XML 업로드` 단계가 결과 XML을 `test-results-<샤드 번호>` 아티팩트로 7일간 보관한다(PR은 `test-results-1`~`3`, push는 `test-results-1`).
   - 두 단계는 테스트가 실제로 끝난 경우에만 실행한다(`!cancelled()`이고 test 단계가 success 또는 failure). 실행이 취소되면 불완전한 결과를 읽지 않기 위해서다.
 
 ### 요약에 나오는 항목
@@ -127,10 +127,10 @@ LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_TEST_CONTEXT_CACHE=DEBUG ./gradlew test
 python3 scripts/test-time-summary.py build/test-results/test 25
 ```
 
-CI 아티팩트를 받아서 같은 요약을 다시 만들 수 있다.
+CI 아티팩트를 받아서 같은 요약을 다시 만들 수 있다. 요약은 샤드(JVM)별이므로 샤드마다 따로 받는다(`-n test-results-2` 등).
 
 ```bash
-gh run download <run id> -n test-results -D <빈 디렉터리>
+gh run download <run id> -n test-results-1 -D <빈 디렉터리>
 python3 scripts/test-time-summary.py <빈 디렉터리> 25
 ```
 
@@ -230,3 +230,7 @@ python3 scripts/test-time-summary.py <빈 디렉터리> 25
 | 2026-12-22 | Probe 테스트를 경로 기반으로 실행하도록 적용(적용 기록 2절), 문서 300줄 제한으로 적용 기록을 별도 파일로 분리 |
 | 2026-12-22 | 테스트 구성·기여도 분석(클래스별 JaCoCo), MySQL 컨테이너 공유 적용(적용 기록 3절) |
 | 2026-12-22 | 컨테이너 공유 CI 관측(PR #11): 컨테이너 기동 합계 62.8초 → 16.3초(러너 CPU가 다른 실행 간 비교, 기동 7회 제거는 확인). develop push `test` job 시간 정정(10분 52초 → 11분 8초) |
+| 2026-12-24 | PR 테스트 샤딩 적용(적용 기록 4절). 샤딩 중 드러난 Stream 소비 불안정의 원인(캐시된 컨텍스트 정지·재시작 경합)을 확인하고 `spring.test.context.cache.pause=never`로 해결 |
+| 2026-12-24 | PR 샤딩의 첫 CI 결과(PR #12, run 51538464387): 샤드 3개와 Probe 통과, 실행 전체 304초. 샤드 시간 3분 20초·3분 34초·4분 44초(러너 CPU가 다름) |
+| 2026-12-24 | PR 샤딩의 두 번째 CI 결과(PR #12, run 51542048554): 샤드 3개와 Probe 통과, 실행 전체 250초. 샤드 시간 3분 33초·3분 22초·3분 54초 |
+| 2026-12-24 | PR 샤딩 CI 확인(PR #12): 새 커밋 push 시 이전 실행이 `cancelled`로 끝나는 것을 확인. 샤드 1이 MySQL 기동 경합으로 시간대 검증에서 실패(재실행 시 통과)해 원인을 로컬 재현하고 healthcheck와 시간대 검증을 수정 |
