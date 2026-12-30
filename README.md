@@ -182,59 +182,6 @@ Redis Lua로 최근 행동을 집계해 반복 요청·잔액 부족·빠른 적
 
 <br>
 
-## ERD
-
-스키마는 Flyway 마이그레이션(`src/main/resources/db/migration`, V1~V96)으로 관리합니다. 핵심 흐름의 테이블만 간추렸고, 전체는 마이그레이션이 정본입니다.
-
-<details open>
-<summary><b>응모권 · 이벤트 · 추첨</b></summary>
-
-```mermaid
-erDiagram
-    member ||--o| creator : "크리에이터 승격"
-    creator ||--o{ mission : "운영"
-    mission ||--o{ mission_completion : "완료"
-    member ||--o{ mission_completion : "수행"
-    mission_completion ||--o{ ticket_ledger : "EARN"
-    member ||--o{ user_ticket_balance : "크리에이터별 잔액"
-    creator ||--o{ user_ticket_balance : ""
-    creator ||--o{ event : "개최"
-    event ||--o{ event_prize : "상품"
-    event ||--o{ event_entry : "응모"
-    member ||--o{ event_entry : "응모자"
-    event_entry ||--o{ ticket_ledger : "SPEND"
-    event ||--o| draw_snapshot : "마감 Snapshot(이벤트당 1개)"
-    draw_snapshot ||--o{ draw_snapshot_candidate : "후보"
-    event ||--o{ drawing : "추첨"
-    draw_snapshot ||--o{ drawing : "입력"
-    draw_seed ||--o| drawing : "Seed(추첨당 1개)"
-    drawing ||--o{ drawing : "재추첨(원본)"
-    drawing ||--o{ winner : "당첨"
-    member ||--o{ winner : ""
-    drawing ||--o{ redraw_request : "재추첨 요청"
-```
-
-</details>
-
-<details>
-<summary><b>회원 · 크리에이터</b></summary>
-
-```mermaid
-erDiagram
-    member ||--o{ oauth_account : "소셜 로그인"
-    member ||--o{ creator_follow : "도킹"
-    creator ||--o{ creator_follow : ""
-    creator ||--|| creator_space : "Space"
-    creator ||--o{ creator_post : "게시글"
-    creator_post ||--o{ creator_post_comment : "댓글"
-    creator ||--o{ creator_schedule : "일정"
-    member ||--o{ member_interest : "관심 분야"
-```
-
-</details>
-
-<br>
-
 ## API 요약
 
 모든 외부 API는 `/api` 아래에 있습니다. 전체 목록은 [전체 API 인덱스](docs/api-index.md), 요청·응답 규약은 [공통 API 규약](docs/common/api.md)을 따릅니다.
@@ -322,18 +269,3 @@ export JWT_SECRET=$(openssl rand -base64 32)
 | [**Cking-VLM-Benchmark**](https://github.com/URECA-Cking/Cking-VLM-Benchmark) | YouTube 구독 화면 VLM 비교 |
 | [**Cking-Quiz-Benchmark**](https://github.com/URECA-Cking/Cking-Quiz-Benchmark) | 영상 Grounding·퀴즈 생성 및 평가 |
 | [**Cking-Filtering-Benchmark**](https://github.com/URECA-Cking/Cking-Filtering-Benchmark) | 댓글 필터링 방식·정책 평가 |
-
-<br>
-
-## 팀원
-
-| 이름 | 담당 영역 | 핵심 기여 |
-|:---:|---|---|
-| [권혁준](https://github.com/hyuckjoon9) (팀장) | 인증·인가, 운영 백오피스, 이상 행동 탐지, AI 구독 인증 미션 | OAuth2/JWT 인증과 Creator·Event 심사·운영 기능, Redis Lua 기반 이상 행동 탐지와 구독 인증 VLM 벤치마크 |
-| [김태연](https://github.com/taeyeonon) | 미션 도메인, AI 퀴즈 미션, 리워드 시스템 | Gemini Grounding·GPT Judge 기반 퀴즈 생성·품질 평가 파이프라인, 퀴즈 수정·게시·응시·채점과 Redis 응모권 보상 연동 |
-| [이성집](https://github.com/rien00) | 이벤트 응모 프로세스, 데이터 정합성, AI 맞춤형 추천 | Redis Streams 기반 응모권 영속화와 Gate·Cutoff·Drain 마감 처리, 잔액 정합성 복구와 임베딩 기반 크리에이터 추천 API |
-| [장근창](https://github.com/rmsckd1640) | 인프라·배포, 관측·장애 대응, 이미지 업로드 파이프라인, 응모 경로 안정화 | AWS 인프라 구축(Terraform)과 배포 자동화, 관측·경보·장애 대응 체계와 부하·장애 주입 검증, S3·SQS·Lambda 이미지 처리 파이프라인, 응모 Redis·Stream 결함 수정과 처리량 개선 |
-| [정문구](https://github.com/Jmg9808) | 미션 도메인, 공용 리워드, 크리에이터 스페이스 | 출석·좋아요 미션 검증과 Redis Lua·Stream 기반 공용 응모권 발급, Creator 일정·개인 캘린더 API와 소유권·시간대 검증 |
-| [정윤희](https://github.com/uniofficial) | 이벤트 마감·추첨·당첨 운영 시스템, 인증·인가, 이상 행동 탐지, AI 구독 인증 미션 | OAuth2/JWT 인증과 Snapshot·재현 검증·재추첨·당첨 결과 공개 흐름, Redis Lua 기반 이상 행동 탐지와 Gemini VLM 구독 인증·보상 |
-| [정자비](https://github.com/mercy0704) | 응모권 적립 시스템, AI 댓글 필터링, 콘텐츠 모더레이션 | Redis Lua 기반 응모권 적립·차감 원자 처리와 멱등성·중복 방지, Creator Space·커뮤니티·신고·제재 기능과 AI 댓글 필터링·비동기 판정 연동 |
-| [조성원](https://github.com/ch0rca) | 추첨 알고리즘, AI 맞춤형 추천, 데이터 파이프라인 | Seed 기반 가중 추첨 엔진과 재현성·성능 검증·실패 복구, AI 크리에이터 추천·콘텐츠 태깅과 배치 자동화·API 연동 |
