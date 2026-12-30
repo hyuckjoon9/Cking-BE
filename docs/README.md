@@ -5,6 +5,8 @@
 - [전체 API 인덱스](api-index.md): 외부 API와 내부 Service 호출을 찾는다.
 - [공통 API 규약](common/api.md): 응답 형식, 사용자 식별, 멱등성, 오류 코드 배치 원칙과 공통 API를 확인한다.
 - [Swagger UI 문서화 기준](common/api.md#swagger-ui-문서화): Controller 어노테이션으로 Swagger UI 설명을 작성하는 기준을 확인한다.
+- [로컬 개발 가이드](common/local-development.md): 로컬 실행, 환경변수, 테스트, Docker 종료를 확인한다.
+- [작업 흐름과 코드 구조](common/workflow-and-structure.md): 브랜치·PR 흐름, 패키지 구조와 코드 구조 원칙을 확인한다.
 - [이미지 검증·정규화 공통 규칙](common/image.md): 업로드 이미지 형식·크기·정규화 공통 규칙과 도메인별 정책을 확인한다.
 - [통합 작업단위 관리표](management/work-items.csv): 작업 배정·진척을 확인한다.
 - [통합 RTM](management/rtm.csv): 요구사항 추적·릴리스 점검에 사용한다.
