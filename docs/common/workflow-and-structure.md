@@ -49,10 +49,10 @@ kr.co.cking
 ├── common/         공통 응답·예외·설정, 이미지 정규화·저장소
 ├── auth/           OAuth2 로그인, Access JWT, Login Code
 ├── member/         가상 사용자
-├── creator/        Creator, 권한 신청·승인, Creator Space
-├── recommendation/ 맞춤 크리에이터 추천 후보·행동 수집
+├── creator/        Creator, 권한 신청·승인, Creator Space, 유사 추천 결과·행동 수집
+├── recommendation/ 추천 자격·공통 규칙
 ├── follow/         크리에이터 팔로우
-├── interest/       회원 관심 분야 분류체계·선택
+├── interest/       회원 관심 분야 분류체계·선택, 관심 분야 추천 후보
 ├── post/           Creator Space 게시글·댓글
 ├── sanction/       댓글 제재, 스페이스 댓글 차단
 ├── upload/         이미지 업로드 기록·파이프라인
