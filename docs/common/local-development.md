@@ -71,6 +71,7 @@ git switch develop
 
 docker compose up -d
 
+$env:JWT_SECRET="..."   # 생성 방법은 5절 참고
 .\gradlew.bat bootRun
 ```
 
@@ -84,6 +85,7 @@ git switch develop
 
 docker compose up -d
 
+export JWT_SECRET=...   # openssl rand -base64 32, 5절 참고
 ./gradlew bootRun
 ```
 
@@ -139,7 +141,7 @@ git switch -c feat/12-event-create
 
 # 4. Docker 실행
 
-MySQL과 Redis를 실행합니다.
+MySQL, Redis, S3Mock(이미지 저장소)을 실행합니다.
 
 ### Windows / macOS 공통
 
@@ -164,9 +166,10 @@ docker ps
 ```text
 cking-mysql
 cking-redis
+cking-s3mock
 ```
 
-MySQL은 `3306`, Redis는 `6379` 포트를 사용합니다.
+MySQL은 `3306`, Redis는 `6379`, S3Mock은 `9090` 포트를 사용합니다.
 
 이미 다른 프로그램이나 Docker Container가 해당 포트를 사용 중이면 실행에 실패할 수 있습니다.
 

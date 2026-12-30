@@ -126,7 +126,7 @@ OAuthAccount를 조회·연결한다.
 ### OAuth Client 설정
 
 - OAuth Provider credential은 저장소에 두지 않고 `oauth` 프로필의 환경변수로만 주입한다. 필요한 변수와
-  실행 방법은 [README](../../common/local-development.md#5-애플리케이션-실행)를 따른다.
+  실행 방법은 [로컬 개발 가이드](../../common/local-development.md#5-애플리케이션-실행)를 따른다.
 - Google은 Spring Security의 기본 Provider 설정과 `OAUTH_GOOGLE_CLIENT_ID`,
   `OAUTH_GOOGLE_CLIENT_SECRET`, `profile,email` scope를 사용한다.
 - Kakao의 `OAUTH_KAKAO_CLIENT_ID`는 REST API 키이며, `OAUTH_KAKAO_CLIENT_SECRET`은 Kakao Client
