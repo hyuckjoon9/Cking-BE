@@ -6,7 +6,7 @@
 
 미션으로 응모권을 모으고, 이벤트에 응모하고, **누구나 검증할 수 있는 추첨**으로 당첨자를 정합니다.
 
-[![서비스 종료](https://img.shields.io/badge/SERVICE_ENDED-cking.co.kr-6B7280?style=for-the-badge&logo=googlechrome&logoColor=white)](https://cking.co.kr)
+![서비스 종료](https://img.shields.io/badge/SERVICE_ENDED-cking.co.kr-6B7280?style=for-the-badge&logo=googlechrome&logoColor=white)
 [![서비스 시연 영상](https://img.shields.io/badge/DEMO-YouTube-D62D52?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/WEKKLaadHcM)
 
 서비스는 종료되었습니다. 시연은 DEMO 영상에서 볼 수 있습니다.

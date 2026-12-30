@@ -273,7 +273,7 @@ DB 데이터까지 완전히 삭제:
 docker compose down -v
 ```
 
-> `-v`를 사용하면 로컬 MySQL 데이터가 모두 삭제됩니다.
+> `-v`를 사용하면 로컬 MySQL 데이터와 S3Mock에 저장된 업로드 이미지가 모두 삭제됩니다.
 
 
 작업 흐름과 코드 구조는 [작업 흐름과 코드 구조](workflow-and-structure.md)를 봅니다.
