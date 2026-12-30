@@ -16,6 +16,7 @@
 - [롤링 배포와 마이그레이션 호환](operations/rolling-deploy.md): 옛 버전과 새 버전이 함께 도는 동안 지켜야 할 마이그레이션 규칙, CI 호환 검사, Flyway 잠금과 종료 설정을 확인한다.
 - [CI 테스트 시간 개선](operations/ci-test-time.md): `test` job 시간 병목의 측정 결과, 측정 도구 사용법, 컨텍스트 캐시 크기 실험, 개선 후보와 진행 상태를 확인한다.
 - [CI 테스트 시간 개선: 적용 기록](operations/ci-test-time-applied.md): 적용한 개선(마이그레이션 테스트 조건부 실행, Probe 테스트 경로 기반 실행, MySQL 컨테이너 공유, PR 테스트 샤딩)의 변경·검증·트레이드오프·측정 결과를 확인한다.
+- [CI 테스트 시간 개선: 샤딩 적용 후 관측](operations/ci-test-time-sharding-observations.md): PR 샤딩 머지 전후 CI 실행 시간과 develop push 시간(샤드 1개 구성)을 확인한다.
 - [CI 테스트 시간 개선: 테스트 구성과 기여도 분석](operations/ci-test-time-analysis.md): 클래스별 커버리지로 본 테스트 계층 구성, 중복 실행 후보, 측정 방법과 한계를 확인한다.
 
 ## 정본
