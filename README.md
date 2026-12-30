@@ -203,11 +203,11 @@ erDiagram
     event ||--o{ event_entry : "응모"
     member ||--o{ event_entry : "응모자"
     event_entry ||--o{ ticket_ledger : "SPEND"
-    event ||--o{ draw_snapshot : "마감 Snapshot"
+    event ||--o| draw_snapshot : "마감 Snapshot(이벤트당 1개)"
     draw_snapshot ||--o{ draw_snapshot_candidate : "후보"
     event ||--o{ drawing : "추첨"
     draw_snapshot ||--o{ drawing : "입력"
-    draw_seed ||--o{ drawing : "Seed"
+    draw_seed ||--o| drawing : "Seed(추첨당 1개)"
     drawing ||--o{ drawing : "재추첨(원본)"
     drawing ||--o{ winner : "당첨"
     member ||--o{ winner : ""
@@ -265,9 +265,10 @@ kr.co.cking
 ├── common/         공통 응답·예외·설정, 이미지 정규화·저장소
 ├── auth/           OAuth2 로그인, Access JWT, Login Code
 ├── member/ creator/ follow/ interest/   회원, 크리에이터, 팔로우, 관심 분야
-├── post/ calendar/ notification/        게시글·댓글, 일정, 알림
+├── post/ sanction/ upload/              게시글·댓글, 댓글 제재, 이미지 업로드
+├── calendar/ notification/ recommendation/   일정, 알림, 맞춤 크리에이터 추천
 ├── mission/ quiz/ subscriptionverification/   미션, AI 퀴즈, YouTube 구독 인증
-├── ticket/ stream/                      응모권 Balance·Ledger, Redis Stream Consumer
+├── ticket/ stream/ abuse/               응모권 Balance·Ledger, Redis Stream Consumer, 비정상 행동 탐지
 ├── event/ snapshot/ drawing/ winner/ redraw/   이벤트 마감, 추첨, 당첨, 재추첨
 └── support/        마스킹 등 보조 기능
 ```

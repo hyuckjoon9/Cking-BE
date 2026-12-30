@@ -36,7 +36,7 @@ git push -u origin 현재브랜치명
 
 PR의 Base Branch는 `develop`으로 지정합니다.
 
-저장소 작업 지침은 [AGENTS.md](AGENTS.md)를 참고합니다.
+저장소 작업 지침은 [AGENTS.md](../../AGENTS.md)를 참고합니다.
 
 ---
 
@@ -50,9 +50,12 @@ kr.co.cking
 ├── auth/           OAuth2 로그인, Access JWT, Login Code
 ├── member/         가상 사용자
 ├── creator/        Creator, 권한 신청·승인, Creator Space
+├── recommendation/ 맞춤 크리에이터 추천 후보·행동 수집
 ├── follow/         크리에이터 팔로우
 ├── interest/       회원 관심 분야 분류체계·선택
 ├── post/           Creator Space 게시글·댓글
+├── sanction/       댓글 제재, 스페이스 댓글 차단
+├── upload/         이미지 업로드 기록·파이프라인
 ├── calendar/       크리에이터 일정, 개인 캘린더
 ├── mission/        출석·좋아요 미션
 ├── subscriptionverification/  YouTube 구독 인증
@@ -65,6 +68,7 @@ kr.co.cking
 ├── redraw/         재추첨 요청과 실행 이력
 ├── notification/   인앱 알림
 ├── stream/         Redis Stream Consumer, Dead Stream
+├── abuse/          비정상 행동 탐지
 └── support/        마스킹 등 도메인에 속하지 않는 보조 기능
 ```
 
